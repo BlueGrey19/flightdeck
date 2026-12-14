@@ -25,7 +25,7 @@ mode, see [GitHub setup](github-setup.md).
 ## Project structure
 
 ```
-triage-board/
+flightdeck/
 ├── server.js              Express server: auth, API, picks storage backend
 ├── lib/
 │   ├── model.js           item / snippet / archive validation, stages, snippet file format

@@ -1,6 +1,6 @@
 # Hoot's Flightdeck
 
-A **to-do triage board** with a built-in **code snippet library**, in light and dark mode.
+A **to-do board for your projects and time**, with a built-in **code snippet library**, in light and dark mode.
 
 > **Invited to a colleague's board?** You don't need to install anything. Start with
 > [Getting started](docs/getting-started.md).
