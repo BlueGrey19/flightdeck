@@ -691,10 +691,16 @@ test.describe('timesheet', () => {
     ok(exact[0] === '2026-11-23\tAlpha\tBuild report\tOther\t0.33\t' && exact[5].split('\t')[4] === '0.02', 'exact copy uses the real minutes: ' + exact[0] + ' / ' + exact[5]);
     await page.click('#tsExact');
 
-    // 6. CSV download
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#tsCsv')]);
-    ok(dl.suggestedFilename() === 'timesheet-2026-11-23.csv', 'file name: ' + dl.suggestedFilename());
-    const csv = fs.readFileSync(await dl.path(), 'utf8');
+    // 6. CSV download: catch the file the button makes instead of downloading it. A real download in Edge leaves a
+    // stuck blank page that makes closing the context fail with TargetClosedError (#39).
+    await page.evaluate(() => {
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { window.__dl = { name: this.download, url: this.href }; HTMLAnchorElement.prototype.click = click; };
+    });
+    await page.click('#tsCsv');
+    const dl = await page.evaluate(async () => ({ name: window.__dl.name, text: await (await fetch(window.__dl.url)).text() }));
+    ok(dl.name === 'timesheet-2026-11-23.csv', 'file name: ' + dl.name);
+    const csv = dl.text;
     const wantCsv = [
       'Date,Project,Item,Category,Hours,Minutes,Note',
       '2026-11-23,Alpha,Build report,Other,0.50,30,',
