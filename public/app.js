@@ -867,6 +867,7 @@
       if (filters.group !== 'all' && !allGroups().some(function (g) { return sameText(g, filters.group); })) filters.group = 'all';
       render();
       touchAway();
+      lwCheck();
     }).catch(function (e) {
       // Already showing the board: keep it rather than blanking the screen.
       if (boardLoaded) { if (e.offline) goOffline(); return; }
@@ -4891,6 +4892,7 @@
       mergeArchive();
       renderArchive();
       if (page === 'timesheet') renderTimesheet();
+      lwCheck();
       pullShared('archive', onSharedArchive);
     }).catch(function (e) {
       archLoaded = false; // try again next time the page is opened
@@ -5368,6 +5370,7 @@
     tsCopyBtn.disabled = tsCsvBtn.disabled = !d.entries.length;
     // Hoot looks after the Timesheet
     var longRun = !!board.timer && timerMins(board.timer, Date.now()) > LONG_RUN_MINS;
+    lwBanner();
     var hl = TU.weekHealth(today, tsBoardMins(), coMins());
     document.getElementById('tsHealth').innerHTML = Crew.enabled() ? tsHealthHTML(hl) : '';
     hootMood = Crew.timesheetMood(hl, longRun);
@@ -5414,6 +5417,56 @@
   }
 
   function tsSetWeek(monday) { tsWeek = monday; tsDay = null; closePop(); renderTimesheet(); }
+
+  /* ---------- last week's company logging: a window on the first open of the week, and a banner on the Timesheet ---------- */
+  var LW_KEY = 'tb-lastweek-seen', lwBg = document.getElementById('lwBg'), lwOpen = false, lwTried = false, lwBack = null;
+  var lwTsEl = document.getElementById('tsLast');
+  function lwMon() { return TU.addDays(TU.weekStart(new Date()), -7); }
+  function lwMissing() { return TU.missingLog(lwMon(), tsItems().map(function (x) { return x.it; }), board.coTicks); }
+  // How last week ended: its Saturday makes all five workdays count. Happy or idle can't be right with time still unticked.
+  function lwMood() {
+    var m = Crew.timesheetMood(TU.weekHealth(TU.addDays(lwMon(), 5), tsBoardMins(), coMins()), false);
+    return m === 'happy' || m === 'idle' ? 'worried' : m;
+  }
+  function lwBanner() {
+    var r = lwMissing(), mon = lwMon();
+    lwTsEl.innerHTML = !r.total ? '' : '<div class="lw-banner">' + (Crew.enabled() ? Crew.svg('hoot', lwMood(), 28, true) : '') + '<span>Last week: <b>' + TU.fmtMins(r.total) +
+      '</b> isn’t logged with the company yet.</span>' + (tsWeek === mon ? '' : '<button type="button" class="lw-link" id="lwShow">Show last week</button>') + '</div>';
+  }
+  lwTsEl.addEventListener('click', function (e) { if (e.target.closest('#lwShow')) tsSetWeek(lwMon()); });
+  // Once per week, after the board and the archive (its time counts) are in, and not on top of another window or the sign-in screen.
+  function lwCheck() {
+    var wk = TU.weekStart(new Date());
+    if (!boardLoaded || lwOpen || pref(LW_KEY, '') === wk) return;
+    if (!archive) { if (!archLoaded && !lwTried) { lwTried = true; loadArchive(); } return; }
+    if (appEl.classList.contains('gated') || document.querySelector('.modal-bg.open')) return;
+    setPref(LW_KEY, wk);
+    var r = lwMissing(); if (!r.total) return;
+    var m = lwMood();
+    var hootTile = document.getElementById('lwHoot'); hootTile.hidden = !Crew.enabled(); hootTile.innerHTML = Crew.enabled() ? Crew.svg('hoot', m, 60, true) : '';
+    document.getElementById('lwSub').textContent = m === 'fainted' ? 'Hoot didn’t make it through last week. Get him back on his feet.' : m === 'hurt' ? 'Hoot’s hearts ran low last week.' : 'A few days still need ticking.';
+    document.getElementById('lwList').innerHTML = r.days.map(function (d) {
+      return '<div class="lw-row"><span class="lw-day">' + TU.dayLabel(d.day) + '</span><span class="lw-chips">' + d.projects.map(function (p) {
+        var k = projColor(p);
+        return '<span class="lw-chip"><i' + (k ? ' style="--pc:' + pcVar(k) + '"' : '') + '></i>' + esc(p) + '</span>';
+      }).join('') + d.changed.map(function (p) { return '<span class="lw-chg">' + esc(p) + ' changed since you ticked it</span>'; }).join('') +
+        '</span><b>' + TU.fmtMins(d.mins) + '</b></div>';
+    }).join('') + '<div class="lw-foot"><span>Not logged with the company</span><b>' + TU.fmtMins(r.total) + '</b></div>';
+    lwBack = document.activeElement; lwOpen = true;
+    lwBg.classList.add('open');
+    document.getElementById('lwOpen').focus();
+  }
+  function closeLw() {
+    if (!lwOpen) return false;
+    lwOpen = false; lwBg.classList.remove('open');
+    if (lwBack && document.contains(lwBack)) lwBack.focus({ preventScroll: true });
+    return true;
+  }
+  document.getElementById('lwLater').addEventListener('click', closeLw);
+  document.getElementById('lwOpen').addEventListener('click', function () { var mon = lwMon(); closeLw(); showPage('timesheet'); tsSetWeek(mon); });
+  lwBg.addEventListener('click', function (e) { if (e.target === lwBg) closeLw(); });
+  lwBg.addEventListener('keydown', function (e) { if (e.key === 'Tab') trapTab(e, lwBg); });
+  setInterval(lwCheck, 3000); // picks up after another window or the sign-in screen has closed
   document.getElementById('tsPrev').addEventListener('click', function () { tsSetWeek(TU.addDays(tsWeek, -7)); });
   document.getElementById('tsNext').addEventListener('click', function () { tsSetWeek(TU.addDays(tsWeek, 7)); });
   tsThisBtn.addEventListener('click', function () { tsSetWeek(TU.weekStart(new Date())); });
@@ -5500,6 +5553,7 @@
       if (closeDate(true)) return;
       if (closeStop(null)) return;
       if (closeBack()) return;
+      if (closeLw()) return;
       if (closePicker(true)) return;
       if (closeConfirm(false)) return;
       if (closePh()) return;

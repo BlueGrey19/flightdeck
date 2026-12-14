@@ -297,6 +297,7 @@
           <div id="tsHealth" class="ts-health"></div>
         </div>
       </div>
+      <div id="tsLast"></div>
       <div id="tsPhTop" class="tsp-top"></div>
       <div class="ts-tools">
         <div class="ts-week" role="group" aria-label="Week">
@@ -661,6 +662,22 @@
     <div class="macts">
       <button type="button" class="btn primary" id="backStopped">I stopped</button>
       <button type="button" class="btn" id="backKeep">Yes, keep going</button>
+    </div>
+  </div>
+</div>
+
+<!-- First open of the week: last week's time that isn't ticked in the company system -->
+<div class="modal-bg" id="lwBg">
+  <div class="modal lw" role="dialog" aria-modal="true" aria-labelledby="lwTitle">
+    <div class="lw-head">
+      <span class="lw-hoot" id="lwHoot"></span>
+      <div><h2 id="lwTitle">Last week isn’t logged with the company yet</h2><p class="lw-sub" id="lwSub"></p></div>
+    </div>
+    <div class="lw-list" id="lwList"></div>
+    <p class="lw-hint">Tick each day in the Timesheet once it’s in the company system. This only checks last week, and only your own time.</p>
+    <div class="macts">
+      <button type="button" class="btn" id="lwLater">Later</button>
+      <button type="button" class="btn primary" id="lwOpen">Open last week</button>
     </div>
   </div>
 </div>

@@ -145,6 +145,11 @@ Track how long each item takes, then use the **Timesheet** page to report it.
   the same with a header row and a minutes column, as `timesheet-<Monday's date>.csv`.
   Both follow the Exact times switch.
 - The header (Hoot and the two bars) stays at the top while you scroll the rows.
+- **Last week's company logging:** the first time you open the app in a week, a window lists the days of last week
+  (Mon–Fri) whose board time you haven't ticked in the company system yet, with the projects and what's missing, and
+  flags a tick that has gone stale. **Open last week** jumps to it; **Later** closes it, and it won't come back that
+  week. Until everything is ticked, a slim banner at the top of the Timesheet says how much is missing, with a
+  **Show last week** link. It only looks at your own time (archived items included), not at weekends.
 - **On a phone** the table becomes a list. Pick a day from the strip (**Mon** to **Sun**,
   each with its total, and **Week**; it opens on today) and the items below show that
   day's time, grouped by project, with the full title. Tap an item to see its entries,

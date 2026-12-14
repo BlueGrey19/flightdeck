@@ -1507,6 +1507,41 @@ body.timing:has(.update-bar:not([hidden])) .toast { bottom: calc(134px + env(saf
   .modal.stopw .macts #stKeep, .modal.stopw .macts #stDiscard { flex: 1 1 0; }
 }
 
+/* Last week's company logging: the first-open window and the Timesheet banner */
+#lwBg { z-index: 250; }
+.modal.lw { max-width: 560px; }
+.lw-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.lw-hoot { flex: none; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 16px; background: color-mix(in srgb, var(--purple) 16%, var(--panel-2)); }
+.lw-hoot[hidden] { display: none; }
+.lw-sub { margin: 4px 0 0; font-size: 14px; color: var(--text-2); }
+.lw-list { border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+.lw-row { display: flex; align-items: center; gap: 14px; padding: 11px 14px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.lw-row:first-child { border-top: 0; }
+.lw-day { flex: none; width: 82px; font-size: 13px; font-weight: 700; color: var(--text-2); }
+.lw-chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lw-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 8px; border-radius: 999px; background: var(--panel-3); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.lw-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--pc, var(--purple)); }
+.lw-chg { font-size: 12px; font-weight: 600; color: var(--pc-amber); }
+.lw-row > b { flex: none; font-size: 14px; font-weight: 800; }
+.lw-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--panel-2); border-top: 1px solid var(--line-2); }
+.lw-foot span { font-size: 13px; font-weight: 700; color: var(--text-2); }
+.lw-foot b { font-size: 18px; font-weight: 800; }
+.lw-hint { margin: 0 0 16px; font-size: 12.5px; color: var(--text-3); }
+.modal.lw .macts .btn { min-height: 40px; }
+@media (max-width: 480px) {
+  .lw-head { gap: 12px; }
+  .lw-hoot { width: 60px; height: 60px; }
+  .lw-row { flex-wrap: wrap; gap: 6px 10px; }
+  .lw-chips { flex: 1 0 100%; order: 3; }
+  .lw-day { flex: 1; width: auto; }
+}
+.lw-banner { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 8px 8px 8px 12px; border-radius: 12px; background: rgba(245, 158, 11, .1); border: 1px solid rgba(245, 158, 11, .38); font-size: 13.5px; font-weight: 600; }
+.lw-banner svg { flex: none; display: block; }
+.lw-banner > span { flex: 1; min-width: 0; }
+.lw-banner b { font-weight: 800; }
+.lw-link { flex: none; padding: 6px 10px; border: 0; border-radius: 8px; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; color: var(--acc); }
+.lw-link:hover { background: color-mix(in srgb, var(--acc) 12%, transparent); }
+
 /* Timesheet page */
 .btn.icon { padding: 6px 8px; }
 .btn.sm svg { width: 14px; height: 14px; }

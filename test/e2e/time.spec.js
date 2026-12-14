@@ -385,6 +385,9 @@ test.describe('stop window category and description', () => {
     const { ok, done } = checks(testInfo);
     const ctx = await browser.newContext(CTX);
     const page = await ctx.newPage();
+    // Its seed has unticked time last week; mark this week's reminder as seen so the popup stays out of the way.
+    const mon = new Date(NOW); mon.setUTCDate(mon.getUTCDate() - (mon.getUTCDay() + 6) % 7); // the clock is faked to NOW, in UTC
+    await page.addInitScript(wk => localStorage.setItem('tb-lastweek-seen', wk), mon.toISOString().slice(0, 10));
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     const { saved, card, entries, bar, open } = helpers(page, app);
