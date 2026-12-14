@@ -17,7 +17,7 @@ test('quickadd', async ({ browser, app }, testInfo) => {
   page.on('pageerror', e => ok(false, 'page error: ' + e.message));
   const posts = [];
   page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/items/batch')) posts.push(r.postData()); });
-  const st = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(300));
+  const st = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(300));
   const api = (m, u, b) => page.evaluate(([m, u, b]) => fetch(u, { method: m, headers: { 'X-Triage': '1', 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
     .then(async r => ({ s: r.status, j: await r.json().catch(() => null) })), [m, u, b]);
   const setSel = (id, v) => page.evaluate(([id, v]) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]);
@@ -249,7 +249,7 @@ test('quickadd', async ({ browser, app }, testInfo) => {
   ok(await page.locator('.card', { hasText: 'Off one' }).count() === 1 && await page.locator('.card', { hasText: 'Off two' }).count() === 1, 'offline: items survive a reload');
   const before = posts.length;
   await page.unroute('**/api/**');
-  await page.click('#boardView [data-sync]');
+  await page.click('#side [data-sync]');
   await st();
   ok(byTitle('Off one').length === 1 && byTitle('Off two').length === 1 && byTitle('Off one')[0].subtasks.length === 1, 'offline: saved exactly once after reconnect');
   ok(disk().items.length === afterDiscard + 4, 'offline: no duplicates (' + disk().items.length + ')');
@@ -290,7 +290,7 @@ test('quickadd: descriptions', async ({ browser, app }, testInfo) => {
   const page = await ctx.newPage();
   page.on('pageerror', e => ok(false, 'page error: ' + e.message));
   page.on('dialog', d => d.accept());
-  const st = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(300));
+  const st = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(300));
   const open = async () => { await page.click('#qaBtn'); await page.waitForSelector('#qaBg.open'); await wait(100); };
   const notes = () => page.evaluate(() => Array.from(document.querySelectorAll('#qaPrev .qa-item')).map(it => {
     const n = it.querySelector('.qa-note');

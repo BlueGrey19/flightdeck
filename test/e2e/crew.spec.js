@@ -25,7 +25,7 @@ test('crew', async ({ browser, app }, testInfo) => {
       set(v) { v.ANIM = 4000; Object.defineProperty(window, 'Crew', { value: v, writable: true, configurable: true }); }
     });
   });
-  const st = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
+  const st = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
   const sp = slot => page.locator('[data-crew-slot="' + slot + '"] svg.sp');
   const mood = slot => sp(slot).getAttribute('data-mood');
   const isStill = async slot => (await sp(slot).getAttribute('class')).split(' ').includes('still');
@@ -112,19 +112,28 @@ test('crew', async ({ browser, app }, testInfo) => {
   ok(await page.locator('.side-foot #crewSw').count() === 0, 'the switch is no longer in the side menu footer');
   await page.click('#who');
   ok(await page.locator('#acPrefs #crewSw').getAttribute('aria-pressed') === 'true', 'switch starts on, in the profile Preferences');
+  ok(await page.locator('.side-foot #themeSw').count() === 0 && await page.locator('#acPrefs #themeSw').isVisible(), 'the theme switch lives in the profile Preferences');
+  await page.click('#themeSw [data-theme-pref="light"]');
+  ok(await page.evaluate(() => document.documentElement.dataset.theme + localStorage.getItem('tb-theme')) === 'lightlight', 'Light from Preferences applies and is remembered');
+  await page.click('#themeSw [data-theme-pref="dark"]');
+  ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await page.locator('#themeSw [data-theme-pref="dark"]').getAttribute('aria-pressed') === 'true', 'Dark from Preferences applies');
+  ok(await page.locator('#acRepo').count() === 0, 'the data repo name is not shown in the profile');
+  await page.click('#acX');
+  ok(!(await page.locator('#acctBg').evaluate(e => e.classList.contains('open'))), 'the × at the top closes the profile');
+  await page.click('#who');
   await page.click('#crewSw');
-  await page.click('#acClose');
+  await page.click('#acX');
   ok(await page.locator('.sp').count() === 0 && await page.locator('#crewSw').getAttribute('aria-pressed') === 'false', 'off: no sprites');
   await page.reload(); await page.waitForSelector('#board .card');
   await page.click('#who');
   ok(await page.locator('.sp').count() === 0 && await page.locator('#crewSw').getAttribute('aria-pressed') === 'false', 'off survives a reload');
-  await page.click('#acClose');
+  await page.click('#acX');
   await page.click('#navSnips'); await page.waitForSelector('#snips .sitem');
   ok(await page.locator('.sp').count() === 0, 'no sprites on the snippets page either');
   await page.click('#navBoard');
   await page.click('#who');
   await page.click('#crewSw');
-  await page.click('#acClose');
+  await page.click('#acX');
   ok(await page.locator('#board .band-head svg.sp').count() === 4, 'on again: sprites are back');
 
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));

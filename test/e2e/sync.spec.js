@@ -15,7 +15,7 @@ test('sync', async ({ browser, app }, testInfo) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept());
-  const pill = () => page.locator('#boardView [data-sync]');
+  const pill = () => page.locator('#side [data-sync]');
   const pillText = async () => (await pill().textContent()).trim();
   const queueLen = () => page.evaluate(() => JSON.parse(localStorage.getItem('tb-queue:local') || '[]').length);
 
@@ -27,7 +27,7 @@ test('sync', async ({ browser, app }, testInfo) => {
   await page.keyboard.press('n');
   await page.fill('#mTitleIn', 'Sync test A');
   await page.click('#mSave');
-  await page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok');
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok');
   await wait(300);
   const a = disk().items.find(i => i.title === 'Sync test A');
   ok(!!a && /^i-/.test(a.id), 'online add saves to disk with browser-made id');
@@ -37,7 +37,7 @@ test('sync', async ({ browser, app }, testInfo) => {
   const card = page.locator('.card[data-id="' + a.id + '"]');
   await card.locator('[data-act="status"]').click();
   await page.click('#pop [data-s="testing"]');
-  await page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'pending');
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'pending');
   ok(await card.locator('.pill').textContent() === 'Testing', 'status shows Testing straight away while save fails');
   ok(/Not saved · 1 change · retrying/.test(await pillText()), 'pill: ' + await pillText());
   ok(await queueLen() === 1, 'change kept in localStorage queue');
@@ -63,7 +63,7 @@ test('sync', async ({ browser, app }, testInfo) => {
   await page.unroute('**/api/**');
   await wait(300);
   await pill().click();
-  await page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
   await wait(500);
   const d = disk();
   ok(d.items.find(i => i.id === a.id).status === 'testing', 'A saved as testing');
@@ -79,8 +79,8 @@ test('sync', async ({ browser, app }, testInfo) => {
     ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"Couldn\'t reach GitHub.","code":"network"}' }) : r.continue());
   await page.locator('.card[data-id="' + a.id + '"] [data-act="status"]').click();
   await page.click('#pop [data-s="blocked"]');
-  await page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'pending');
-  await page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'pending');
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 8000 });
   await wait(300);
   ok(disk().items.find(i => i.id === a.id).status === 'blocked', '503 retried automatically and saved');
   await page.unroute('**/api/items/**');
@@ -102,14 +102,14 @@ test('sync', async ({ browser, app }, testInfo) => {
   await page.fill('#sTitleIn', 'Offline snippet');
   await page.fill('#sCode', 'info "hi";');
   await page.click('#sSave');
-  await page.waitForFunction(() => document.querySelector('#snippetsView [data-sync]').dataset.state === 'pending');
-  ok(/Not saved/.test(await page.locator('#snippetsView [data-sync]').textContent()), 'snippets page pill shows Not saved');
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'pending');
+  ok(/Not saved/.test(await page.locator('#side [data-sync]').textContent()), 'snippets page pill shows Not saved');
   await page.reload();
   await page.waitForSelector('.sitem');
   ok(await page.locator('.sitem', { hasText: 'Offline snippet' }).count() === 1, 'unsaved snippet still listed after refresh');
   await page.unroute('**/api/snippets**');
-  await page.locator('#snippetsView [data-sync]').click();
-  await page.waitForFunction(() => document.querySelector('#snippetsView [data-sync]').dataset.state === 'ok', null, { timeout: 10000 });
+  await page.locator('#side [data-sync]').click();
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 10000 });
   await wait(400);
   const snips = fs.readdirSync(path.join(DATA, 'snippets')).filter(f => f.startsWith('offline-snippet-'));
   ok(snips.length === 1, 'snippet saved once: ' + snips.join(','));
@@ -127,8 +127,8 @@ test('sync', async ({ browser, app }, testInfo) => {
   ok(/already exists/.test(await page.textContent('#npErr')), 'duplicate project blocked in the browser');
   await page.unroute('**/api/projects**');
   await page.keyboard.press('Escape');
-  await page.locator('#boardView [data-sync]').click();
-  await page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 10000 });
+  await page.locator('#side [data-sync]').click();
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 10000 });
   await wait(300);
   ok(disk().projects.filter(p => p === 'Sync Proj').length === 1, 'project saved once');
 

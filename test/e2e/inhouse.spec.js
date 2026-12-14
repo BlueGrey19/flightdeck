@@ -11,7 +11,7 @@ const CTX = { viewport: { width: 1300, height: 900 }, colorScheme: 'light', time
 function setup(page, app) {
   const disk = () => JSON.parse(fs.readFileSync(path.join(app.dataDir, 'board.json'), 'utf8'));
   const arc = () => JSON.parse(fs.readFileSync(path.join(app.dataDir, 'archive.json'), 'utf8'));
-  const saved = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
+  const saved = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
   const card = t => page.locator('.card[aria-label="' + t + '"]');
   const txt = async loc => ((await loc.textContent()) || '').replace(/\s+/g, ' ').trim();
   const open = async now => {

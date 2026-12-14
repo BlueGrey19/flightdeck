@@ -20,8 +20,8 @@ test('archive', async ({ browser, app }, testInfo) => {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => { errors.push(e.message); ok(false, 'page error: ' + e.message); });
-  const st = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(250));
-  const state = s => page.waitForFunction(s => document.querySelector('#boardView [data-sync]').dataset.state === s, s, { timeout: 15000 });
+  const st = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(250));
+  const state = s => page.waitForFunction(s => document.querySelector('#side [data-sync]').dataset.state === s, s, { timeout: 15000 });
   const toastTxt = async () => ((await page.locator('.toast').textContent()) || '').trim();
   const api = (m, u, b) => page.evaluate(([m, u, b]) => fetch(u, { method: m, headers: { 'X-Triage': '1', 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
     .then(async r => ({ s: r.status, j: await r.json().catch(() => null) })), [m, u, b]);
@@ -57,7 +57,7 @@ test('archive', async ({ browser, app }, testInfo) => {
   ok(await page.evaluate(() => location.hash) === '#archive', 'hash is #archive');
   ok(await page.locator('#navArchive').getAttribute('aria-current') === 'page', 'nav marks Archive current');
   ok((await page.textContent('#archiveView h1')) === 'Archive' && /Board/.test(await page.textContent('#archiveView .kicker')), 'header: eyebrow Board, h1 Archive');
-  ok(/Saved locally/.test(await page.textContent('#archiveView [data-sync]')), 'archive page has the sync pill');
+  ok(/Saved locally/.test(await page.textContent('#side [data-sync]')), 'the side menu shows the sync status');
   ok(!fs.existsSync(archFile), 'reading the archive does not create archive.json');
   await page.click('#navBoard');
 
@@ -246,8 +246,10 @@ test('archive', async ({ browser, app }, testInfo) => {
   ok(await rows().count() === 4, 'closed project shows its 4 items');
   const banner = (await page.textContent('#archBanner')).trim();
   ok(/Acme was closed on .*\d{4} · 4 items/.test(banner) && await page.locator('#archBanner [data-act="reopen"]').textContent() === 'Reopen project', 'banner: ' + banner);
-  await page.click('[data-theme-pref="light"]');
-  await page.click('[data-theme-pref="dark"]');
+  await page.click('#who');
+  await page.click('#themeSw [data-theme-pref="light"]');
+  await page.click('#themeSw [data-theme-pref="dark"]');
+  await page.click('#acX');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'archive page does not overflow at 390px');
@@ -339,14 +341,14 @@ test('archive', async ({ browser, app }, testInfo) => {
   await page.reload();
   await page.waitForSelector('#board .card');
   ok(await card('i-tt-o1').count() === 0 && await page.locator('[data-nav="project"][data-v="Beta"]').count() === 0, 'offline: still applied after a reload');
-  ok(/2 changes/.test(await page.textContent('#boardView [data-sync]')), 'pill counts 2 waiting changes: ' + (await page.textContent('#boardView [data-sync]')).trim());
+  ok(/2 changes/.test(await page.textContent('#side [data-sync]')), 'pill counts 2 waiting changes: ' + (await page.textContent('#side [data-sync]')).trim());
   await page.click('#navArchive');
   await page.waitForSelector('.arch-row');
   ok((await rowTitles()).includes('Off one') && (await rowTitles()).includes('Beta item'), 'offline: Archive page (first opened now) shows the pending items');
   ok((await optTexts('archProj')).some(x => /^Beta · closed/.test(x)), 'offline: Beta shows as closed');
   await page.click('#navBoard');
   await page.unroute('**/api/**');
-  await page.click('#boardView [data-sync]');
+  await page.click('#side [data-sync]');
   await st(); await wait(300);
   ok(!bItem('i-tt-o1') && !bItem('i-tt-o2') && !disk().projects.includes('Beta'), 'back online: board.json updated');
   ok(arc().items.filter(i => i.id === 'i-tt-o1').length === 1 && arc().items.filter(i => i.id === 'i-tt-o2').length === 1 && arc().projects.filter(p => p.name === 'Beta').length === 1, 'saved exactly once');
@@ -364,10 +366,10 @@ test('archive', async ({ browser, app }, testInfo) => {
   await page.waitForSelector('#board .card');
   ok(await card('i-tt-o1').count() === 1, 'offline: restored item is on the board after reload');
   await page.unroute('**/api/**');
-  await page.click('#boardView [data-sync]');
+  await page.click('#side [data-sync]');
   await st(); await wait(300);
   ok(disk().items.filter(i => i.id === 'i-tt-o1').length === 1 && !aItem('i-tt-o1'), 'restore saved once');
-  ok(await page.locator('#boardView [data-sync]').getAttribute('data-state') === 'ok', 'sync pill back to ok');
+  ok(await page.locator('#side [data-sync]').getAttribute('data-state') === 'ok', 'sync pill back to ok');
 
   /* ---------- board header screenshot ---------- */
 

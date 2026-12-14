@@ -29,8 +29,11 @@ signing in with GitHub, see [GitHub setup](github-setup.md).
   card to change it. Done items fold away under "✓ N done" in each column, and the item
   remembers the date it was marked done.
 - **Cards or Compact view.** Compact shows one line per item. Your choice is remembered.
-- **Side menu:** **Board** shows every item; **Projects** and **Priority** each fold open
-  and shut (remembered on this device) and filter the board when you click an entry.
+- **Side menu:** Timesheet, Race (when units are on), **Projects**, **Board** and Archive, with
+  Snippets, the save status and your profile pinned at the bottom. **Board** shows every item;
+  its arrow folds the four priorities under it, and **Projects** folds open and shut too
+  (remembered on this device). Clicking a project or a priority filters the board. When you
+  come back, the app reopens the screen you were last on.
   The board itself has a **group filter** and **search**. They combine (e.g. Project: Acme + Group: Books),
   and every active filter shows as a removable chip under the title.
 - **Status pills** in the header show counts and work as filters too, next to a
@@ -49,7 +52,7 @@ signing in with GitHub, see [GitHub setup](github-setup.md).
   on its colour, and its chip shows in that colour on every card. In-house has no
   Settings.
 - **Themes and phones:** light, dark or auto theme (follows your system), switchable in
-  the sidebar. On phones the sidebar becomes a slide-out menu.
+  **Your profile** under **Preferences**. On phones the sidebar becomes a slide-out menu.
 
 ## Adding items
 
@@ -130,7 +133,7 @@ Track how long each item takes, then use the **Timesheet** page to report it.
   cancels). **×** removes it, with Undo. Long notes are cut short in the list; hover to see them in full. An item holds up to 500 entries.
 - Cards show the total next to a clock icon, e.g. 2h 15m.
 
-**Timesheet page** (in the sidebar, below Archive)
+**Timesheet page** (first in the sidebar)
 
 - Shows one week, **Monday to Sunday**, with ← **This week** → to move around and a
   project filter. Rows are grouped by project (with a subtotal), one row per item, one
@@ -328,6 +331,7 @@ Small pixel-art characters keep you company. They are decoration only and never 
 - **Your unit's character** walks with Hoot on his patch when the Timesheet header is wide.
 - **Show crew:** a switch in **Your profile** (click your name at the bottom of the sidebar) under **Preferences** turns every character off, including the Timesheet's
   health bars. It is remembered per browser, and all the text stays.
+- **Theme:** Auto, Light or Dark, a row at the end of **Preferences**, under Show crew and Roam.
 - **Roam:** if you're in a unit, **Preferences** also has a **Roam** switch, under Show crew. Turn it on and
   your unit's character leaves Hoot's patch and wanders around the app instead, on every page. It walks along
   the tops of panels and columns and hops between them, sits and looks around, and now and then plays hide
@@ -339,8 +343,8 @@ Small pixel-art characters keep you company. They are decoration only and never 
 
 ## Saving and working offline
 
-- **Every change shows immediately** and is saved in the background. The label next to
-  the page title shows the state:
+- **Every change shows immediately** and is saved in the background. The status
+  at the bottom of the side menu (above your profile) shows the state; click it to retry when it is waiting:
 
   | Label | Meaning |
   |---|---|

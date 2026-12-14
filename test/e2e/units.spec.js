@@ -137,7 +137,7 @@ test.describe('units', () => {
     await page.click('#shAcct');
     await page.locator('#acctBg.open').waitFor();
     ok(await page.locator('#shareBg.open').count() === 0, 'share dialog closed');
-    await page.click('#acClose');
+    await page.click('#acX');
     await page.click('#psDone');
 
     seedUnits(app, [unit('u-e2e00001', 'Code Red', ['me', 'matt', 'sam'], plain)]);
@@ -227,7 +227,7 @@ test.describe('units', () => {
       await page.locator('#ubBg.open').waitFor();
       await fits('builder');
       await page.click('#ubCancel');
-      await page.click('#acClose');
+      await page.click('#acX');
       const tall = async what => ok(await page.evaluate(() => [...document.querySelectorAll('.modal-bg.open .modal .btn, .modal-bg.open .modal .swatch-btn')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().height >= 36)), what + ' buttons are at least 36px tall at ' + w);
       await page.evaluate(() => document.getElementById('newProj').click());
       await page.check('#npShare');

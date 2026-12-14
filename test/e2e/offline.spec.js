@@ -16,9 +16,9 @@ test('offline', async ({ browser, app }, testInfo) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept());
-  const pill = () => page.locator('#boardView [data-sync]');
+  const pill = () => page.locator('#side [data-sync]');
   const pillText = async () => (await pill().textContent()).trim();
-  const state = s => page.waitForFunction(s => document.querySelector('#boardView [data-sync]').dataset.state === s, s, { timeout: 15000 });
+  const state = s => page.waitForFunction(s => document.querySelector('#side [data-sync]').dataset.state === s, s, { timeout: 15000 });
   const cardByTitle = t => page.locator('.card[aria-label="' + t + '"]');
   const ghDown = () => page.route('**/api/**', r => r.fulfill({ status: 503, contentType: 'application/json', body: GH_DOWN }));
 

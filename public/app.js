@@ -1008,10 +1008,10 @@
   // A chip with the maker's unit character on an Agent item, in the SE's Both view.
   function agentChip(it) {
     if (!it.ag || myRole === 'agent' || agentView() !== 'both') return '';
-    var l = String(it.ag).toLowerCase(), se = admins.indexOf(l) >= 0 || people[l] === 'se';
+    var l = String(it.ag).toLowerCase(), adm = admins.indexOf(l) >= 0, se = adm || people[l] === 'se', role = adm ? 'Admin' : 'SE';
     var u = allUnits.filter(function (x) { return x.members.some(function (m) { return m.toLowerCase() === l; }); })[0];
-    return '<span class="chip agchip" title="' + (se ? 'Added for agents by @' : 'Added by @') + esc(it.ag) + (se ? ' (SE)' : ' (Agent)') + '">' +
-      (u ? Crew.unitSvg(u.char, 16, false) : '') + (se ? 'From SE' : '@' + esc(it.ag)) + '</span>';
+    return '<span class="chip agchip" title="' + (se ? 'Added for agents by @' : 'Added by @') + esc(it.ag) + (se ? ' (' + role + ')' : ' (Agent)') + '">' +
+      (u ? Crew.unitSvg(u.char, 16, false) : '') + (se ? 'From ' + role : '@' + esc(it.ag)) + '</span>';
   }
   function matchesView(it) {
     var st = it.status || 'open';
@@ -1449,10 +1449,12 @@
     var rd = document.getElementById('navRaceDot'), on = raceDotOn(), rp = pulseOf('race', raceEventAt), rdot = rd.firstElementChild;
     rd.hidden = !on;
     rdot.className = 'dot' + rp.cls; rdot.style.cssText = rp.style;
+    // Not before the board has loaded: the first renders would overwrite the view still waiting to be restored.
+    if (boardLoaded) setPref('tb-last-view', JSON.stringify({ page: page, prio: filters.prio, project: filters.project }));
   }
   function setCurrent(el, on) { if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); }
 
-  document.getElementById('nav').addEventListener('click', function (e) {
+  document.getElementById('side').addEventListener('click', function (e) {
     var b = e.target.closest('[data-nav]'); if (!b) return;
     var k = b.dataset.nav;
     if (k === 'invites') { closeMenu(); return openInv(); }
@@ -1468,14 +1470,14 @@
     closeMenu();
   });
 
-  // Projects and Priority fold open and shut, and remember it on this device.
+  // Projects and Board fold open and shut, and remember it on this device.
   function navFold(head, list, key) {
     function set(on) { head.setAttribute('aria-expanded', String(on)); list.hidden = !on; setPref(key, on ? 'open' : 'closed'); }
     set(pref(key, 'open') === 'open');
     head.addEventListener('click', function () { set(head.getAttribute('aria-expanded') !== 'true'); });
   }
   navFold(document.getElementById('navProjHead'), document.getElementById('navProjects'), 'tb-nav-projects');
-  navFold(document.getElementById('navPrioHead'), document.getElementById('navPrios'), 'tb-nav-prios');
+  navFold(document.getElementById('navBoardHead'), document.getElementById('navPrios'), 'tb-nav-board');
 
   // mobile drawer
   var menuBtn = document.getElementById('menuBtn');
@@ -4025,27 +4027,27 @@
   function closeAccount() { acctBg.classList.remove('open'); }
   function renderAccount() {
     var s = sessionNow || {}, gh = s.mode === 'github';
-    var av = document.getElementById('acAvatar'), repoA = document.getElementById('acRepo');
+    var av = document.getElementById('acAvatar'), roleEl = document.getElementById('acRole');
     av.hidden = !gh; if (gh) av.src = s.user.avatar || '';
     document.getElementById('acName').textContent = gh ? '@' + s.user.login : 'Local mode';
     document.getElementById('acNote').textContent = gh ? '' : 'Saved on this computer';
     document.getElementById('acNote').hidden = gh;
-    repoA.hidden = !gh; if (gh) { repoA.textContent = s.repo; repoA.href = 'https://github.com/' + s.repo; }
+    roleEl.hidden = !(unitsOn && myRole);
+    roleEl.innerHTML = roleEl.hidden ? '' : 'Your role: <span class="role-badge">' + ROLE_NAME[myRole] + '</span>';
     document.getElementById('signOut').hidden = !gh;
     var h = acctResult ? '<p class="acct-result" role="status">' + esc(acctResult) + '</p>' : '';
     var se = myRole === 'se' || myRole === 'admin';
-    if (unitsOn && myRole) h += '<p class="acct-role">Your role: <span class="role-badge">' + ROLE_NAME[myRole] + '</span></p>';
     if (unitsOn && !myRole) {
       h += '<div class="acct-unit"><h3>What’s your role?</h3><p class="psub"><b>SE</b>: you set up units and share projects with them. <b>Agent</b>: you join a unit and work in the projects your SEs share with you. You choose once.</p>' +
         '<div class="acct-btns"><button class="btn primary sm" id="acRoleSe">SE</button><button class="btn sm" id="acRoleAgent">Agent</button></div></div>';
     }
     if (unitsOn && myUnit) {
       h += '<div class="acct-unit"><h3>Your unit</h3><div class="acct-unit-top">' + charHTML(myUnit.char, 64) +
-        '<div><b>' + esc(myUnit.name) + '</b><span class="acct-members">' + myUnit.members.length + (myUnit.members.length === 1 ? ' member: ' : ' members: ') +
+        '<div><b>' + esc(myUnit.name) + '</b><span class="acct-members"><span class="acct-mcount">' + plural(myUnit.members.length, 'member', 'members') + '</span>' +
         esc(myUnit.members.map(function (m) { return '@' + m; }).join(', ')) + '</span></div></div>' +
         achievementsHTML(myUnit) +
-        '<div class="acct-btns">' + (se ? '<button class="btn sm" id="acRename">Rename</button><button class="btn sm" id="acChange">Change character</button>' : '') +
-        '<button class="btn sm danger" id="acLeave">Leave unit</button></div></div>';
+        (se ? '<div class="acct-btns"><button class="btn sm" id="acRename">Rename</button><button class="btn sm" id="acChange">Change character</button></div>' : '') +
+        '<div class="acct-leave"><button class="btn sm danger" id="acLeave">Leave unit</button></div></div>';
     } else if (unitsOn && myRole) {
       h += '<div class="acct-unit"><h3>Your unit</h3><p class="psub">You’re not in a unit. ' + (se ? 'You need one to share projects. ' : '') + 'You can still join projects others share with you.</p>' +
         '<div class="acct-btns">' + (se ? '<button class="btn primary sm" id="acCreate">Create a unit</button>' : '') + '<button class="btn ' + (se ? '' : 'primary ') + 'sm" id="acJoin">Join a unit</button></div></div>';
@@ -4077,7 +4079,7 @@
   }
   document.getElementById('who').addEventListener('click', function () { openAccount(); });
   document.getElementById('who').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAccount(); } });
-  document.getElementById('acClose').addEventListener('click', closeAccount);
+  document.getElementById('acX').addEventListener('click', closeAccount);
   acctBg.addEventListener('click', function (e) { if (e.target === acctBg) closeAccount(); });
   acUnitEl.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -5066,8 +5068,8 @@
     var dates = [];
     if (fmtDate(it.doneAt)) dates.push('Done ' + fmtDate(it.doneAt));
     if (fmtDate(it.archivedAt)) dates.push('Archived ' + fmtDate(it.archivedAt));
-    if (dates.length) h += '<p class="arch-dates">' + dates.join(' · ') + '</p>';
-    h += '</div><button type="button" class="btn sm" data-act="restore" aria-label="Restore: ' + esc(it.title) + '">Restore</button></li>';
+    h += '<div class="arch-foot"><p class="arch-dates">' + dates.join(' · ') + '</p>' +
+      '<button type="button" class="btn sm" data-act="restore" aria-label="Restore: ' + esc(it.title) + '">Restore</button></div></div></li>';
     return h;
   }
 
@@ -5297,7 +5299,7 @@
     var stale = t && t !== cur; // a tick whose day now shows another total (even 0) stays, flagged
     return cur || t ? '<label class="ts-tick' + (stale ? ' stale' : '') + '"' + (stale ? ' title="Logged ' + TU.fmtMins(t) + ', now ' + (cur ? TU.fmtMins(cur) : '0m') + ' — tick again to update"' : '') +
       '><input type="checkbox" class="ts-tick-in" data-day="' + day + '" data-project="' + esc(g.project) + '"' + (t ? ' checked' : '') +
-      ' aria-label="' + esc(g.project) + ' ' + TU.dowFull(day) + ' logged in company system"></label>' : '';
+      ' aria-label="' + esc(g.project) + ' ' + TU.dowFull(day) + ' logged in company system"><span aria-hidden="true">Logged</span></label>' : '';
   }
   function tsCell(v) { return v ? TU.fmtMins(v) : '<span class="ts-nil" aria-label="nothing">–</span>'; }
 
@@ -5874,7 +5876,15 @@
     }
     snipsLoaded = false;
     archLoaded = false; archive = null; ownArchive = null; ownBoard = null; shared = {};
-    showPage(location.hash === '#snippets' ? 'snippets' : location.hash === '#archive' ? 'archive' : location.hash === '#timesheet' ? 'timesheet' : location.hash === '#race' ? 'race' : 'board');
+    var last = {};
+    try { last = JSON.parse(pref('tb-last-view', '{}')) || {}; } catch (_) {}
+    var hp = location.hash.slice(1); // a link in the address wins over the last view
+    // A saved project that has gone is dropped by loadBoard once the board is in (shared ones too: they are in the board's list before they load).
+    if (!/^(snippets|archive|timesheet|race)$/.test(hp) && last.page === 'board') {
+      filters.prio = PRIOS.some(function (p) { return p.k === last.prio; }) ? last.prio : 'all';
+      filters.project = typeof last.project === 'string' ? last.project : 'all';
+    }
+    showPage(/^(snippets|archive|timesheet|race)$/.test(hp) ? hp : last.page);
     loadBoard();
     fetchInvites(); // the session's count shows until this answers
     showUnitCard(); syncUnit(); applyRoam();

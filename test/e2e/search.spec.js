@@ -36,21 +36,42 @@ test('sidebar search', async ({ browser, app }, testInfo) => {
   /* ---------- the new menu ---------- */
   ok(await page.locator('#navGroups, #navGroupsToggle, #navCaret, #navSub').count() === 0, 'Groups list and Board caret are gone');
   ok(await page.locator('#navBoard[aria-current="page"]').count() === 1, 'Board is current');
-  ok(await page.locator('#navProjects [data-v="Alpha"]').isVisible() && await page.locator('#navPrios [data-v="high"]').isVisible(), 'Projects and Priority lists open by default');
+  ok(await page.locator('#navProjects [data-v="Alpha"]').isVisible() && await page.locator('#navPrios [data-v="high"]').isVisible(), 'Projects and the Board priorities are open by default');
   await page.click('#navProjHead');
   ok(!(await page.locator('#navProjects').isVisible()) && await page.getAttribute('#navProjHead', 'aria-expanded') === 'false', 'Projects folds');
-  await page.click('#navPrioHead');
-  ok(!(await page.locator('#navPrios').isVisible()), 'Priority folds');
+  await page.click('#navBoardHead');
+  ok(!(await page.locator('#navPrios').isVisible()) && await page.getAttribute('#navBoardHead', 'aria-expanded') === 'false', 'Board folds');
   await page.reload();
   await page.waitForSelector('#board .card');
   ok(!(await page.locator('#navProjects').isVisible()) && !(await page.locator('#navPrios').isVisible()), 'both stay folded after a reload');
-  await page.click('#navProjHead'); await page.click('#navPrioHead');
+  await page.click('#navProjHead'); await page.click('#navBoardHead');
   await page.click('#navProjects [data-v="Alpha"]');
   ok(await page.locator('#navProjects [data-v="Alpha"][aria-current="page"]').count() === 1 && await page.locator('#navBoard[aria-current="page"]').count() === 0, 'a project is current');
   await page.click('#navPrios [data-v="medium"]');
   ok(await page.locator('#navPrios [data-v="medium"][aria-current="page"]').count() === 1, 'a priority is current');
   await page.click('#navBoard');
   ok(await page.locator('#navBoard[aria-current="page"]').count() === 1, 'Board opens all items');
+  const order = await page.$$eval('#nav .nav-item[id], #navSnips', els => els.filter(e => !e.hidden).map(e => e.id).filter(id => /^nav(Timesheet|Race|ProjHead|Board|Archive|Inv|Snips)$/.test(id)));
+  ok(order.join() === 'navTimesheet,navRace,navProjHead,navBoard,navArchive,navSnips', 'menu order: ' + order);
+  ok(await page.evaluate(() => { const n = document.getElementById('nav'), s = document.getElementById('navSnips'); return !n.contains(s) && s.parentNode.classList.contains('side-foot') && s.nextElementSibling.hasAttribute('data-sync') && s.nextElementSibling.nextElementSibling.id === 'who'; }), 'Snippets, sync status, profile pinned in that order below the menu');
+  ok(await page.locator('#side [data-sync]').count() === 1 && await page.locator('main [data-sync], .main [data-sync]').count() === 0, 'one sync status, in the side menu');
+
+  /* ---------- reopening the last screen ---------- */
+  await page.click('#navProjects [data-v="Alpha"]');
+  await page.reload(); await page.waitForSelector('#board .card');
+  ok(await page.locator('#navProjects [data-v="Alpha"][aria-current="page"]').count() === 1, 'a reload reopens the project');
+  await page.click('#navPrios [data-v="medium"]');
+  await page.reload(); await page.waitForSelector('#board .card');
+  ok(await page.locator('#navPrios [data-v="medium"][aria-current="page"]').count() === 1, 'a reload reopens the priority band');
+  await page.click('#navTimesheet');
+  await page.goto(page.url().split('#')[0]); await page.waitForSelector('#timesheetView:not([hidden])');
+  ok(await page.locator('#navTimesheet[aria-current="page"]').count() === 1, 'a reload reopens the Timesheet');
+  await page.evaluate(() => localStorage.setItem('tb-last-view', JSON.stringify({ page: 'board', prio: 'all', project: 'Gone' })));
+  await page.goto(page.url().split('#')[0]); await page.waitForSelector('#board .card');
+  ok(await page.locator('#navBoard[aria-current="page"]').count() === 1, 'a saved project that is gone falls back to Board');
+  await page.evaluate(() => localStorage.setItem('tb-last-view', JSON.stringify({ page: 'race-is-off', prio: 'all', project: 'all' })));
+  await page.reload(); await page.waitForSelector('#board .card');
+  ok(await page.locator('#navBoard[aria-current="page"]').count() === 1, 'a saved page that is not available falls back to Board');
 
   /* ---------- Ctrl+K, sections ---------- */
   await page.keyboard.press('Control+k');

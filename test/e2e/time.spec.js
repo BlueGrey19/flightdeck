@@ -14,7 +14,7 @@ const CTX = { viewport: { width: 1300, height: 900 }, colorScheme: 'light', time
 
 function helpers(page, app) {
   const disk = () => JSON.parse(fs.readFileSync(path.join(app.dataDir, 'board.json'), 'utf8'));
-  const saved = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
+  const saved = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
   const card = t => page.locator('.card[aria-label="' + t + '"]');
   const entries = id => (disk().items.find(i => i.id === id) || {}).time || [];
   const bar = page.locator('#timerBar');
@@ -533,7 +533,7 @@ test.describe('offline', () => {
     page.on('pageerror', e => errors.push(e.message));
     const { disk, saved, card, entries, bar, open } = helpers(page, app);
     await open();
-    const state = s => page.waitForFunction(s => document.querySelector('#boardView [data-sync]').dataset.state === s, s, { timeout: 15000 });
+    const state = s => page.waitForFunction(s => document.querySelector('#side [data-sync]').dataset.state === s, s, { timeout: 15000 });
 
     await ctx.setOffline(true);
     await card('Beta task').locator('[data-act="timer-start"]').click();
@@ -542,7 +542,7 @@ test.describe('offline', () => {
     await page.clock.runFor(5 * MIN);
     await bar.locator('.tb-stop').click();
     await page.click('#stLog');
-    await page.waitForFunction(() => /Offline · 2 changes waiting/.test(document.querySelector('#boardView [data-sync]').textContent));
+    await page.waitForFunction(() => /Offline · 2 changes waiting/.test(document.querySelector('#side [data-sync]').textContent));
     ok(await bar.isHidden(), 'stopped while offline');
     ok(((await card('Beta task').locator('.ttl').textContent()) || '').trim() === '5m', 'card shows the logged time while offline');
     ok(disk().timer === undefined && !entries('i-tt-bbb2').length, 'nothing on disk yet');
