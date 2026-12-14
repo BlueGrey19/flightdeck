@@ -118,3 +118,39 @@ test('weekHealth: weekend time is ignored: not counted, not a target', () => {
   assert.equal(miss.board.num, 0);
   assert.equal(miss.board.halves, 0);
 });
+
+/* ---------- missingLog: last week's time that isn't ticked in the company system ---------- */
+const M = '2026-12-07'; // a Monday
+const T = (day, mins) => ({ day, mins });
+const mk = (project, ...time) => ({ project, time });
+
+test('missingLog: unticked time is missing, per day and project, rounded up to 15 minutes', () => {
+  const r = TU.missingLog(M, [
+    mk('Acme', T('2026-12-07', 20), T('2026-12-07', 10), T('2026-12-09', 60)), // Mon 30 + 15 (each entry rounds), Wed 60
+    mk('Northwind', T('2026-12-07', 90)), mk('', T('2026-12-09', 5))
+  ], {});
+  assert.deepEqual(r.days, [
+    { day: '2026-12-07', projects: ['Acme', 'Northwind'], mins: 45 + 90, changed: [] },
+    { day: '2026-12-09', projects: ['(no project)', 'Acme'], mins: 15 + 60, changed: [] }
+  ]);
+  assert.equal(r.total, 135 + 75);
+});
+
+test('missingLog: a matching tick clears that project and day; a stale tick is missing again and flagged', () => {
+  const items = [mk('Acme', T('2026-12-07', 60), T('2026-12-08', 60)), mk('Kestrel', T('2026-12-07', 30))];
+  const r = TU.missingLog(M, items, { '2026-12-07': { Acme: 60, Kestrel: 15 }, '2026-12-08': { Acme: 60 } });
+  assert.deepEqual(r.days, [{ day: '2026-12-07', projects: ['Kestrel'], mins: 30, changed: ['Kestrel'] }]);
+  assert.equal(r.total, 30);
+});
+
+test('missingLog: fully ticked, or no time, is nothing', () => {
+  assert.deepEqual(TU.missingLog(M, [mk('Acme', T('2026-12-10', 45))], { '2026-12-10': { Acme: 45 } }), { days: [], total: 0 });
+  assert.deepEqual(TU.missingLog(M, [], {}), { days: [], total: 0 });
+  assert.deepEqual(TU.missingLog(M, [{ project: 'Acme' }], null), { days: [], total: 0 });
+});
+
+test('missingLog: weekend time and other weeks are ignored; a stale tick on an empty day is not missing', () => {
+  const r = TU.missingLog(M, [mk('Acme', T('2026-12-12', 60), T('2026-12-13', 60), T('2026-12-06', 60), T('2026-12-14', 60), T('2026-12-11', 30))], { '2026-12-09': { Acme: 60 } });
+  assert.deepEqual(r.days, [{ day: '2026-12-11', projects: ['Acme'], mins: 30, changed: [] }]);
+  assert.equal(r.total, 30);
+});

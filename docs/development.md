@@ -36,6 +36,7 @@ triage-board/
 │   └── env.js             tiny .env loader
 ├── public/                the UI (index.html, styles.css, app.js); no build step
 │   ├── mascot.js          the pixel-art crew: sprites, mood rules, animation timing
+│   ├── roam.js            Roam: your unit's character wandering the app (ledges, hops, hide and seek)
 │   └── timeutil.js        duration parsing, 15-minute rounding, week helpers (browser and tests)
 ├── test/
 │   ├── unit/              fast Node tests (npm test)

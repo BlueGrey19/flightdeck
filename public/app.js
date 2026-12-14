@@ -214,7 +214,7 @@
           var bi = Object.assign({ status: 'open', createdAt: new Date().toISOString() }, n);
           if (staged(bi.project)) bi.stage = projStage(bi.project); else delete bi.stage;
           if (projRepo(bi.project)) bi._src = projRepo(bi.project);
-          if (bi._src && myRole === 'agent') bi.ag = myLogin;
+          if (bi._src && (myRole === 'agent' || b.forAgents)) bi.ag = myLogin;
           board.items.push(bi);
         });
         break;
@@ -867,6 +867,7 @@
       if (filters.group !== 'all' && !allGroups().some(function (g) { return sameText(g, filters.group); })) filters.group = 'all';
       render();
       touchAway();
+      lwCheck();
     }).catch(function (e) {
       // Already showing the board: keep it rather than blanking the screen.
       if (boardLoaded) { if (e.offline) goOffline(); return; }
@@ -1202,9 +1203,9 @@
   });
 
   // Mine / Agents / Both at the end of the title row: SE and Admin only, and only when shared items are in view.
-  function renderAgentSwitch() {
-    var sw = document.getElementById('agSw');
-    var pool = !unitsOn || myRole === 'agent' || !myRole ? [] : board.items.filter(function (i) { return i._src && (filters.project === 'all' || i.project === filters.project); });
+  function renderAgentSwitch(sw, items, project) {
+    sw = sw || document.getElementById('agSw'); items = items || board.items; project = project || filters.project;
+    var pool = !unitsOn || myRole === 'agent' || !myRole ? [] : items.filter(function (i) { return i._src && (project === 'all' || i.project === project); });
     sw.hidden = !pool.length;
     if (sw.hidden) return;
     var n = { mine: 0, agents: 0 };
@@ -1215,9 +1216,11 @@
       if (k !== 'both') b.querySelector('i').textContent = n[k];
     });
   }
-  document.getElementById('agSw').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-ag]'); if (!b) return;
-    agView = b.dataset.ag; setPref('tb-agents', agView); render();
+  ['agSw', 'archAgSw'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ag]'); if (!b) return;
+      agView = b.dataset.ag; setPref('tb-agents', agView); render(); if (archive) renderArchive();
+    });
   });
 
   function render() {
@@ -1599,7 +1602,7 @@
   function applyCrew() { crewSw.setAttribute('aria-pressed', String(Crew.enabled())); }
   crewSw.addEventListener('click', function () {
     Crew.setEnabled(!Crew.enabled()); applyCrew();
-    render(); renderSnippets();
+    render(); renderSnippets(); applyRoam();
   });
   Crew.onWake(Crew.refresh);
   applyCrew();
@@ -3272,7 +3275,13 @@
     qaList.forEach(function (n) { if (!n.own) n.cat = c; });
     qaRender();
   });
-  document.getElementById('qaProj').addEventListener('change', function () { qaSetIH(); qaRender(); });
+  // "Add for agents": SE and Admin, shared projects only (same rule as the Add item window).
+  function qaSetAg() {
+    var on = unitsOn && (myRole === 'se' || myRole === 'admin') && !!projRepo(document.getElementById('qaProj').value);
+    document.getElementById('qaAgFld').hidden = !on;
+    if (!on) document.getElementById('qaAg').checked = false;
+  }
+  document.getElementById('qaProj').addEventListener('change', function () { qaSetIH(); qaSetAg(); qaRender(); });
 
   function openQuickAdd() {
     var sel = document.getElementById('qaProj');
@@ -3281,6 +3290,7 @@
     document.getElementById('qaPrio').value = filters.prio !== 'all' ? filters.prio : 'medium';
     document.getElementById('qaCat').value = 'admin';
     qaSetIH();
+    qaSetAg();
     document.getElementById('qaGroup').value = filters.group !== 'all' ? filters.group : '';
     document.getElementById('qaNote').value = '';
     qaText.value = '';
@@ -3326,8 +3336,11 @@
     if (filters.q && hides(matchesSearch)) { filters.q = ''; boardSearch.value = ''; }
     qaShut();
     Crew.react('blip', 'happy');
-    change({ t: 'item.batch', m: 'POST', u: '/api/items/batch', b: { items: items }, k: items[0].id, label: items.length + ' items' });
-    toast(items.length + (items.length === 1 ? ' item added' : ' items added'), true);
+    var forAgents = !document.getElementById('qaAgFld').hidden && document.getElementById('qaAg').checked;
+    var body = { items: items };
+    if (forAgents) body.forAgents = true;
+    change({ t: 'item.batch', m: 'POST', u: '/api/items/batch', b: body, k: items[0].id, label: items.length + ' items' });
+    toast(items.length + (items.length === 1 ? ' item added' : ' items added') + (forAgents ? ' for agents. Find them under Agents or Both.' : ''), true);
   }
   document.getElementById('qaBtn').addEventListener('click', openQuickAdd);
   document.getElementById('qaCancel').addEventListener('click', qaClose);
@@ -3972,10 +3985,24 @@
     }, function (e) { refreshMyUnit().then(unitChanged); toast(unitsErr(e)); });
   }
   function setUnit(u) {
-    var was = JSON.stringify(myUnit && myUnit.char); myUnit = u || null; showUnitCard();
+    var was = JSON.stringify(myUnit && myUnit.char); myUnit = u || null; showUnitCard(); applyRoam();
     if (was === JSON.stringify(myUnit && myUnit.char)) return;
     if (page === 'timesheet') renderHoot(); else if (page === 'board' && filters.project === IN_HOUSE) render(); // the In-house header shows my unit's character
   }
+  /* Roam: my unit's character leaves its spot by Hoot and wanders the app (roam.js). Each person turns it on
+     for themselves in Your profile > Preferences, per browser like Show crew; it needs a unit and the crew showing. */
+  var roamSw = document.getElementById('roamSw');
+  function roamKey() { return 'tb-roam:' + who; }
+  function roamOn() { return pref(roamKey(), 'off') === 'on'; }
+  function roaming() { return unitsOn && !!myUnit && Crew.enabled() && roamOn(); }
+  function applyRoam() {
+    roamSw.hidden = !(unitsOn && myUnit);
+    roamSw.setAttribute('aria-pressed', String(roamOn()));
+    var was = Roam.on();
+    Roam.set(roaming() ? myUnit.char : null);
+    if (was !== Roam.on() && page === 'timesheet') renderHoot(); // it leaves, or comes back to, the bench by Hoot
+  }
+  roamSw.addEventListener('click', function () { setPref(roamKey(), roamOn() ? 'off' : 'on'); applyRoam(); });
   function unitsErr(e) { return e.code === 'units-off' ? 'Units aren’t set up on this server yet.' : sharingErr(e); }
   // Re-read the unit list; true when my unit changed.
   function refreshMyUnit() {
@@ -4873,6 +4900,7 @@
       mergeArchive();
       renderArchive();
       if (page === 'timesheet') renderTimesheet();
+      lwCheck();
       pullShared('archive', onSharedArchive);
     }).catch(function (e) {
       archLoaded = false; // try again next time the page is opened
@@ -4976,7 +5004,8 @@
 
   function renderArchive() {
     if (!archive) { archListEl.innerHTML = '<p class="empty">Loading…</p>'; return; }
-    var items = archive.items;
+    var items = archive.items.filter(function (it) { return !agentHides(it); });
+    renderAgentSwitch(document.getElementById('archAgSw'), archive.items, archFilter.project);
 
     var names = [];
     items.forEach(function (it) { var n = archProjName(it); if (names.indexOf(n) < 0) names.push(n); });
@@ -5025,6 +5054,7 @@
     h += '<button type="button" class="arch-title" data-act="open">' + esc(it.title) + '</button>';
     h += '<div class="meta"><span class="pill static ' + st + '">' + SLAB[st] + '</span>';
     if (it.project) h += archProjChip(it.project);
+    h += agentChip(it);
     if (archStage(it)) h += stageChip(archStage(it), 'Stage');
     groupsOf(it).forEach(function (g) { h += '<span class="chip">' + esc(g) + '</span>'; });
     var steps = it.subtasks || [];
@@ -5277,7 +5307,7 @@
   function renderHoot() {
     var hootEl = document.getElementById('tsHoot'), hero = hootEl.parentNode;
     hootEl.classList.toggle('wide', Crew.patchWide(hero.clientWidth));
-    Crew.setBuddy(unitsOn && myUnit ? myUnit.char : null); // his unit's character walks with him on the wide patch
+    Crew.setBuddy(unitsOn && myUnit && !roaming() ? myUnit.char : null); // his unit's character walks with him on the wide patch, unless it's out roaming
     hootEl.innerHTML = Crew.patchHTML(hootMood, hootW || 200);
     var w = Crew.layout(hootEl.clientWidth).w;
     if (hootEl.clientWidth && w !== (hootW || 200)) { hootEl.innerHTML = Crew.patchHTML(hootMood, w); }
@@ -5348,6 +5378,7 @@
     tsCopyBtn.disabled = tsCsvBtn.disabled = !d.entries.length;
     // Hoot looks after the Timesheet
     var longRun = !!board.timer && timerMins(board.timer, Date.now()) > LONG_RUN_MINS;
+    lwBanner();
     var hl = TU.weekHealth(today, tsBoardMins(), coMins());
     document.getElementById('tsHealth').innerHTML = Crew.enabled() ? tsHealthHTML(hl) : '';
     hootMood = Crew.timesheetMood(hl, longRun);
@@ -5394,6 +5425,56 @@
   }
 
   function tsSetWeek(monday) { tsWeek = monday; tsDay = null; closePop(); renderTimesheet(); }
+
+  /* ---------- last week's company logging: a window on the first open of the week, and a banner on the Timesheet ---------- */
+  var LW_KEY = 'tb-lastweek-seen', lwBg = document.getElementById('lwBg'), lwOpen = false, lwTried = false, lwBack = null;
+  var lwTsEl = document.getElementById('tsLast');
+  function lwMon() { return TU.addDays(TU.weekStart(new Date()), -7); }
+  function lwMissing() { return TU.missingLog(lwMon(), tsItems().map(function (x) { return x.it; }), board.coTicks); }
+  // How last week ended: its Saturday makes all five workdays count. Happy or idle can't be right with time still unticked.
+  function lwMood() {
+    var m = Crew.timesheetMood(TU.weekHealth(TU.addDays(lwMon(), 5), tsBoardMins(), coMins()), false);
+    return m === 'happy' || m === 'idle' ? 'worried' : m;
+  }
+  function lwBanner() {
+    var r = lwMissing(), mon = lwMon();
+    lwTsEl.innerHTML = !r.total ? '' : '<div class="lw-banner">' + (Crew.enabled() ? Crew.svg('hoot', lwMood(), 28, true) : '') + '<span>Last week: <b>' + TU.fmtMins(r.total) +
+      '</b> isn’t logged with the company yet.</span>' + (tsWeek === mon ? '' : '<button type="button" class="lw-link" id="lwShow">Show last week</button>') + '</div>';
+  }
+  lwTsEl.addEventListener('click', function (e) { if (e.target.closest('#lwShow')) tsSetWeek(lwMon()); });
+  // Once per week, after the board and the archive (its time counts) are in, and not on top of another window or the sign-in screen.
+  function lwCheck() {
+    var wk = TU.weekStart(new Date());
+    if (!boardLoaded || lwOpen || pref(LW_KEY, '') === wk) return;
+    if (!archive) { if (!archLoaded && !lwTried) { lwTried = true; loadArchive(); } return; }
+    if (appEl.classList.contains('gated') || document.querySelector('.modal-bg.open')) return;
+    setPref(LW_KEY, wk);
+    var r = lwMissing(); if (!r.total) return;
+    var m = lwMood();
+    var hootTile = document.getElementById('lwHoot'); hootTile.hidden = !Crew.enabled(); hootTile.innerHTML = Crew.enabled() ? Crew.svg('hoot', m, 60, true) : '';
+    document.getElementById('lwSub').textContent = m === 'fainted' ? 'Hoot didn’t make it through last week. Get him back on his feet.' : m === 'hurt' ? 'Hoot’s hearts ran low last week.' : 'A few days still need ticking.';
+    document.getElementById('lwList').innerHTML = r.days.map(function (d) {
+      return '<div class="lw-row"><span class="lw-day">' + TU.dayLabel(d.day) + '</span><span class="lw-chips">' + d.projects.map(function (p) {
+        var k = projColor(p);
+        return '<span class="lw-chip"><i' + (k ? ' style="--pc:' + pcVar(k) + '"' : '') + '></i>' + esc(p) + '</span>';
+      }).join('') + d.changed.map(function (p) { return '<span class="lw-chg">' + esc(p) + ' changed since you ticked it</span>'; }).join('') +
+        '</span><b>' + TU.fmtMins(d.mins) + '</b></div>';
+    }).join('') + '<div class="lw-foot"><span>Not logged with the company</span><b>' + TU.fmtMins(r.total) + '</b></div>';
+    lwBack = document.activeElement; lwOpen = true;
+    lwBg.classList.add('open');
+    document.getElementById('lwOpen').focus();
+  }
+  function closeLw() {
+    if (!lwOpen) return false;
+    lwOpen = false; lwBg.classList.remove('open');
+    if (lwBack && document.contains(lwBack)) lwBack.focus({ preventScroll: true });
+    return true;
+  }
+  document.getElementById('lwLater').addEventListener('click', closeLw);
+  document.getElementById('lwOpen').addEventListener('click', function () { var mon = lwMon(); closeLw(); showPage('timesheet'); tsSetWeek(mon); });
+  lwBg.addEventListener('click', function (e) { if (e.target === lwBg) closeLw(); });
+  lwBg.addEventListener('keydown', function (e) { if (e.key === 'Tab') trapTab(e, lwBg); });
+  setInterval(lwCheck, 3000); // picks up after another window or the sign-in screen has closed
   document.getElementById('tsPrev').addEventListener('click', function () { tsSetWeek(TU.addDays(tsWeek, -7)); });
   document.getElementById('tsNext').addEventListener('click', function () { tsSetWeek(TU.addDays(tsWeek, 7)); });
   tsThisBtn.addEventListener('click', function () { tsSetWeek(TU.weekStart(new Date())); });
@@ -5480,6 +5561,7 @@
       if (closeDate(true)) return;
       if (closeStop(null)) return;
       if (closeBack()) return;
+      if (closeLw()) return;
       if (closePicker(true)) return;
       if (closeConfirm(false)) return;
       if (closePh()) return;
@@ -5708,6 +5790,7 @@
     appEl.classList.toggle('gated', on);
     gateEl.hidden = !on;
     if (on) {
+      Roam.set(null); // signed out or setting up: no one to roam for
       document.getElementById('boardView').hidden = true;
       document.getElementById('snippetsView').hidden = true;
       document.getElementById('archiveView').hidden = true;
@@ -5794,7 +5877,7 @@
     showPage(location.hash === '#snippets' ? 'snippets' : location.hash === '#archive' ? 'archive' : location.hash === '#timesheet' ? 'timesheet' : location.hash === '#race' ? 'race' : 'board');
     loadBoard();
     fetchInvites(); // the session's count shows until this answers
-    showUnitCard(); syncUnit();
+    showUnitCard(); syncUnit(); applyRoam();
     if (unitsOn) refreshMyUnit().then(function () { if (boardLoaded) render(); }); // the unit list names the characters on Agent items
     raceReport().then(checkRaceDot);
     if (!snipsLoaded) loadSnippets(); // for the sidebar count

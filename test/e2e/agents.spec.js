@@ -21,6 +21,9 @@ const setup = (app, people) => {
     item('i-ag-s3', 'Books tax settings', 'Acme', { prio: 'low', status: 'testing' }),
     item('i-ag-a1', 'Customer cannot log in', 'Acme', { prio: 'critical', ag: 'matt' }),
     item('i-ag-a2', 'Check stock report with client', 'Acme', { prio: 'high', ag: 'sam' })] }));
+  fs.writeFileSync(path.join(app.dataDir, SR, 'archive.json'), JSON.stringify({ projects: [], items: [
+    item('i-ag-z1', 'Old SE task', 'Acme', { status: 'done', archivedAt: '2026-12-02T00:00:00.000Z' }),
+    item('i-ag-z2', 'Old agent task', 'Acme', { status: 'done', ag: 'matt', archivedAt: '2026-12-03T00:00:00.000Z' })] }));
   fs.writeFileSync(path.join(app.dataDir, SR, 'meta.json'), JSON.stringify({ description: 'Acme', owner: 'sam', collaborators: ['me', 'matt'] }));
   const own = path.join(app.dataDir, 'board.json'), b = readJ(own);
   b.shared = [{ name: 'Acme', repo: 'sam/triage-shared-acme' }]; fs.writeFileSync(own, JSON.stringify(b));
@@ -43,6 +46,7 @@ const shot = async (page, name, width, scheme) => {
   await page.waitForTimeout(500); // animations
   await page.screenshot({ path: path.join(process.env.AG_SHOTS, name + '-' + width + '-' + scheme + '.png') });
 };
+const qaProj = (page, v) => page.evaluate(v => { const s = document.getElementById('qaProj'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, v);
 const SE_PEOPLE = { matt: 'agent', sam: 'se' };
 const MINE = ['Books tax settings', 'Configure payment gateway', 'Fix invoice sync'];
 const AGENTS = ['Check stock report with client', 'Customer cannot log in'];
@@ -108,6 +112,58 @@ test.describe('agent items: SE / Admin', () => {
     done();
   });
 
+  test('Quick add: the tick box shows for shared projects only; ticked items are Agent items', async ({ browser, app }, testInfo) => {
+    const { ok, done } = checks(testInfo);
+    setup(app, SE_PEOPLE);
+    const page = await open(browser, ok, app);
+    await page.click('#qaBtn');
+    ok(await page.locator('#qaAgFld').isHidden(), 'no tick box with no project');
+    await qaProj(page, 'Plan');
+    ok(await page.locator('#qaAgFld').isHidden(), 'no tick box on a private project');
+    await qaProj(page, 'Acme');
+    ok(await page.locator('#qaAgFld').isVisible(), 'tick box on a shared project');
+    await shot(page, 'qa-tick', 1300, 'light');
+    await page.fill('#qaText', '- Quick one\n- Quick two');
+    await page.check('#qaAg');
+    await qaProj(page, 'Plan');
+    await qaProj(page, 'Acme');
+    ok(!(await page.locator('#qaAg').isChecked()), 'tick resets when hidden');
+    await page.check('#qaAg');
+    await page.click('#qaAdd');
+    const sb = t => readJ(path.join(app.dataDir, sharedBoard)).items.find(i => i.title === t);
+    for (let n = 0; n < 50 && !sb('Quick two'); n++) await new Promise(r => setTimeout(r, 100));
+    ok(sb('Quick one').ag === 'me' && sb('Quick two').ag === 'me', 'saved with the flag');
+    ok(!(await titles(page)).includes('Quick one'), 'Mine does not list them');
+    await page.click('#agSw [data-ag="agents"]');
+    ok((await titles(page)).includes('Quick one'), 'Agents lists them');
+    await page.click('#qaBtn');
+    await qaProj(page, 'Acme');
+    await page.fill('#qaText', '- Plain quick');
+    await page.click('#qaAdd');
+    for (let n = 0; n < 50 && !sb('Plain quick'); n++) await new Promise(r => setTimeout(r, 100));
+    ok(sb('Plain quick').ag === undefined, 'unticked: not an Agent item');
+    done();
+  });
+
+  test('Archive follows Mine / Agents / Both with the same setting as the board', async ({ browser, app }, testInfo) => {
+    const { ok, done } = checks(testInfo);
+    setup(app, SE_PEOPLE);
+    const page = await open(browser, ok, app);
+    const rows = () => page.locator('#archList .arch-title').allTextContents().then(l => l.map(t => t.trim()).sort());
+    await page.evaluate(() => document.getElementById('navArchive').click());
+    await page.waitForSelector('#archAgSw:not([hidden])');
+    ok(JSON.stringify(await rows()) === '["Old SE task"]', 'Mine: my archived items only');
+    ok(await page.locator('#archAgSw [aria-pressed="true"]').textContent() === 'Mine 1', 'switch counts match');
+    await page.click('#archAgSw [data-ag="agents"]');
+    ok(JSON.stringify(await rows()) === '["Old agent task"]', 'Agents: only archived Agent items');
+    await page.click('#archAgSw [data-ag="both"]');
+    ok((await rows()).length === 2 && await page.locator('#archList .agchip').count() === 1, 'Both: all, chip on the Agent item');
+    await shot(page, 'archive-both', 1300, 'light');
+    await page.evaluate(() => document.getElementById('navBoard').click());
+    ok(await page.locator('#agSw [data-ag="both"]').getAttribute('aria-pressed') === 'true', 'the board switch follows (same setting)');
+    done();
+  });
+
   test('screenshots', async ({ browser, app }) => {
     test.skip(!process.env.AG_SHOTS, 'AG_SHOTS not set');
     setup(app, SE_PEOPLE);
@@ -118,6 +174,11 @@ test.describe('agent items: SE / Admin', () => {
         await acme(page);
         await page.click('#agSw [data-ag="mine"]'); await shot(page, 'se-mine', width, scheme);
         await page.click('#agSw [data-ag="both"]'); await shot(page, 'se-both', width, scheme);
+        await page.click('#qaBtn'); await qaProj(page, 'Acme'); await page.fill('#qaText', '- Fix invoice sync\n- Check stock report');
+        await shot(page, 'qa-tick', width, scheme); await page.reload(); await page.waitForSelector('.card');
+        await page.evaluate(() => document.getElementById('navArchive').click());
+        await page.waitForSelector('#archAgSw:not([hidden])');
+        await page.click('#archAgSw [data-ag="both"]'); await shot(page, 'archive-both', width, scheme);
         await goto(page, 'Plan');
         await page.evaluate(() => document.querySelector('[data-settings]').click());
         await page.waitForSelector('#psBg.open');
@@ -140,6 +201,15 @@ test.describe('agent items: Agent', () => {
     ok(JSON.stringify(await titles(page)) === JSON.stringify(AGENTS), 'only Agent items (anyone’s)');
     ok(await page.textContent('#totN') === '2' && await page.locator('.agchip').count() === 0, 'counts match, no chips');
     ok(await page.locator('#navProjects [data-v="Acme"] .nav-count').textContent() === '2', 'sidebar count matches');
+    await page.click('#qaBtn');
+    await qaProj(page, 'Acme');
+    ok(await page.locator('#qaAgFld').isHidden(), 'no tick box in Quick add');
+    await page.click('#qaCancel');
+    await page.evaluate(() => document.getElementById('navArchive').click());
+    await page.waitForSelector('#archList .arch-title');
+    ok(JSON.stringify(await page.locator('#archList .arch-title').allTextContents()) === '["Old agent task"]' && await page.locator('#archAgSw').isHidden(), 'Archive: only archived Agent items, no switch');
+    await page.evaluate(() => document.getElementById('navBoard').click());
+    await acme(page);
     await page.click('#addBtn');
     ok(await page.locator('#mAgFld').isHidden(), 'no tick box');
     await page.fill('#mTitleIn', 'Agent adds this');

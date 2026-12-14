@@ -145,6 +145,11 @@ Track how long each item takes, then use the **Timesheet** page to report it.
   the same with a header row and a minutes column, as `timesheet-<Monday's date>.csv`.
   Both follow the Exact times switch.
 - The header (Hoot and the two bars) stays at the top while you scroll the rows.
+- **Last week's company logging:** the first time you open the app in a week, a window lists the days of last week
+  (Mon–Fri) whose board time you haven't ticked in the company system yet, with the projects and what's missing, and
+  flags a tick that has gone stale. **Open last week** jumps to it; **Later** closes it, and it won't come back that
+  week. Until everything is ticked, a slim banner at the top of the Timesheet says how much is missing, with a
+  **Show last week** link. It only looks at your own time (archived items included), not at weekends.
 - **On a phone** the table becomes a list. Pick a day from the strip (**Mon** to **Sun**,
   each with its total, and **Week**; it opens on today) and the items below show that
   day's time, grouped by project, with the full title. Tap an item to see its entries,
@@ -230,7 +235,7 @@ Work on one project together with another person. Sharing needs GitHub sign-in.
   project. Inviting someone new afterwards isn't possible yet.
 - **Not yet possible:** moving an item between a private and a shared project, turning
   a shared project back into a private one, and more than two people.
-- **Agent items:** when units are set up, items an Agent adds to a shared project are **Agent items**, and an SE or Admin can tick **Add for agents** when adding one. Agents see only Agent items on a shared project (anyone's). SEs and Admins see their own items by default and switch with **Mine / Agents / Both** at the end of the project title row; in **Both** each Agent item shows who made it. It works the same on All items and the Priority pages, and the counts follow what is shown. Items added before this count as the SE's. This only keeps boards tidy, it isn't secrecy: Agents can still read the shared GitHub repo itself.
+- **Agent items:** when units are set up, items an Agent adds to a shared project are **Agent items**, and an SE or Admin can tick **Add for agents** when adding one (in Quick add too, once a shared project is chosen). Agents see only Agent items on a shared project (anyone's). SEs and Admins see their own items by default and switch with **Mine / Agents / Both** at the end of the project title row; in **Both** each Agent item shows who made it. It works the same on All items and the Priority pages, and the counts follow what is shown. The **Archive** page follows the same choice, with its own Mine / Agents / Both switch (the same setting). The **Timesheet** is always personal: only your own logged time, whatever your role. Items added before this count as the SE's. This only keeps boards tidy, it isn't secrecy: Agents can still read the shared GitHub repo itself.
 - **Change dots:** a small dot in the side menu appears on a shared project when someone else changed it since you last opened it: an item added, edited, moved, finished, archived, restored or deleted, or the project's stage, closing or reopening. Your own changes never light it, and neither does time (that stays private). Opening the project clears the dot, and for that visit the items changed since your last visit have a small dot by the title (hover it to see who). There are no notifications, and private projects have no dots. Which projects you have seen is saved with your own board, so it follows you between devices.
 
 ## Roles
@@ -320,8 +325,16 @@ Small pixel-art characters keep you company. They are decoration only and never 
   makes its column member gasp. Copying a snippet makes the orange Blip cheer. Undo, reloading and changes from another device don't trigger reactions.
 - **Animation:** the crew move for about 6 seconds when something changes, then hold still (calm and worried
   ones keep blinking now and then) until the next change.
+- **Your unit's character** walks with Hoot on his patch when the Timesheet header is wide.
 - **Show crew:** a switch in **Your profile** (click your name at the bottom of the sidebar) under **Preferences** turns every character off, including the Timesheet's
   health bars. It is remembered per browser, and all the text stays.
+- **Roam:** if you're in a unit, **Preferences** also has a **Roam** switch, under Show crew. Turn it on and
+  your unit's character leaves Hoot's patch and wanders around the app instead, on every page. It walks along
+  the tops of panels and columns and hops between them, sits and looks around, and now and then plays hide
+  and seek: it ducks behind something, peeks out, then comes over to your pointer with a heart. It keeps
+  still while you type or a dialog is open, never takes your clicks (click straight through it), and fades
+  while your pointer is over it. Only you see it. It's remembered per person in this browser, and it needs
+  **Show crew** on. With reduced motion it sits still at the bottom of the window.
 - **Reduced motion:** if your device is set to reduce motion, nothing moves at all, including the blinking.
 
 ## Saving and working offline

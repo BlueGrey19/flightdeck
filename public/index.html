@@ -259,6 +259,11 @@
           <div class="title-row">
             <h1>Archive</h1>
             <button type="button" class="live" data-sync data-state="ok"><i aria-hidden="true"></i><span class="sync-txt">Saved locally</span></button>
+            <div class="seg-toggle" role="group" aria-label="Whose items" id="archAgSw" hidden>
+              <button data-ag="mine" aria-pressed="true">Mine <i></i></button>
+              <button data-ag="agents" aria-pressed="false">Agents <i></i></button>
+              <button data-ag="both" aria-pressed="false">Both</button>
+            </div>
           </div>
         </div>
       </div>
@@ -291,6 +296,7 @@
           <div id="tsHealth" class="ts-health"></div>
         </div>
       </div>
+      <div id="tsLast"></div>
       <div id="tsPhTop" class="tsp-top"></div>
       <div class="ts-tools">
         <div class="ts-week" role="group" aria-label="Week">
@@ -426,6 +432,7 @@
       <div class="fld"><label for="qaGroup">Group <span class="opt">(optional)</span></label><input id="qaGroup" placeholder="e.g. Books, Analytics" maxlength="80" autocomplete="off"></div>
     </div>
     <div class="fld qa-shared"><label for="qaNote">Description for every item <span class="opt">(optional)</span></label><textarea id="qaNote" rows="2" maxlength="800" placeholder="Added to each item, before its own description"></textarea></div>
+    <div class="fld" id="qaAgFld" hidden><label class="shu"><input type="checkbox" id="qaAg"> Add for agents <span class="opt">(Agents on this project will see them)</span></label></div>
     <div class="qa-head"><b id="qaCount" aria-live="polite"></b></div>
     <div class="qa-prev" id="qaPrev"></div>
     <div class="macts">
@@ -501,6 +508,10 @@
       <div class="acct-prefs" id="acPrefs">
         <button type="button" class="crew-sw" id="crewSw" aria-pressed="true" title="Show the pixel mascots">
           <span class="crew-sw-lab">Show crew</span><i class="crew-sw-knob" aria-hidden="true"></i>
+        </button>
+        <!-- Roam (roam.js): only for people in a unit -->
+        <button type="button" class="crew-sw" id="roamSw" aria-pressed="false" title="Your unit’s character wanders around the app and plays hide and seek. Only you see it." hidden>
+          <span class="crew-sw-lab">Roam</span><i class="crew-sw-knob" aria-hidden="true"></i>
         </button>
       </div>
     </div>
@@ -654,6 +665,22 @@
   </div>
 </div>
 
+<!-- First open of the week: last week's time that isn't ticked in the company system -->
+<div class="modal-bg" id="lwBg">
+  <div class="modal lw" role="dialog" aria-modal="true" aria-labelledby="lwTitle">
+    <div class="lw-head">
+      <span class="lw-hoot" id="lwHoot"></span>
+      <div><h2 id="lwTitle">Last week isn’t logged with the company yet</h2><p class="lw-sub" id="lwSub"></p></div>
+    </div>
+    <div class="lw-list" id="lwList"></div>
+    <p class="lw-hint">Tick each day in the Timesheet once it’s in the company system. This only checks last week, and only your own time.</p>
+    <div class="macts">
+      <button type="button" class="btn" id="lwLater">Later</button>
+      <button type="button" class="btn primary" id="lwOpen">Open last week</button>
+    </div>
+  </div>
+</div>
+
 <!-- Copy a snippet that has {{placeholders}}: fill them in first -->
 <div class="modal-bg" id="phBg">
   <div class="modal ph-modal" role="dialog" aria-modal="true" aria-labelledby="phTitle">
@@ -686,6 +713,7 @@
 <div class="pop" id="pop" role="menu" hidden></div>
 
 <script src="mascot.js" defer></script>
+<script src="roam.js" defer></script>
 <script src="timeutil.js" defer></script>
 <script src="snipvars.js" defer></script>
 <script src="app.js" defer></script>

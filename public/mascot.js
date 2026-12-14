@@ -598,7 +598,8 @@
     swatch: UHCOL.map(function (c) { return c[0]; }), // body colours first, then white and black
     eyes: ['dots', 'big', 'sleepy', 'happy', 'determined', 'glasses', 'sunglasses'],
     hats: ['none', 'tophat', 'cap', 'crown', 'bow', 'headphones', 'antenna', 'flower'],
-    colored: ['cap', 'bow', 'headphones']
+    colored: ['cap', 'bow', 'headphones'],
+    eyeRows: UBODIES.map(function (b) { return b.eyes; }) // each body's first eye row (roam.js peeks up to the eyes)
   };
   Crew.autoHatColor = function (color) { return UAUTO[color]; };
 

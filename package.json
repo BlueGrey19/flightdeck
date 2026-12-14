@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test test/unit/crew.test.js test/unit/github.test.js test/unit/model.test.js test/unit/routes.test.js test/unit/shared.test.js test/unit/snipvars.test.js test/unit/store-github.test.js test/unit/pwa.test.js test/unit/store-local.test.js test/unit/time-model.test.js test/unit/time-routes.test.js test/unit/timeutil.test.js test/unit/units.test.js test/unit/race.test.js test/unit/changes.test.js test/unit/docs.test.js",
+    "test": "node --test test/unit/crew.test.js test/unit/github.test.js test/unit/model.test.js test/unit/routes.test.js test/unit/shared.test.js test/unit/snipvars.test.js test/unit/store-github.test.js test/unit/pwa.test.js test/unit/store-local.test.js test/unit/time-model.test.js test/unit/time-routes.test.js test/unit/timeutil.test.js test/unit/units.test.js test/unit/race.test.js test/unit/changes.test.js test/unit/docs.test.js test/unit/roam.test.js test/unit/agents-rename.test.js",
     "test:e2e": "playwright test",
     "icons": "node scripts/make-icons.js",
     "test:all": "npm test && npm run test:e2e"
