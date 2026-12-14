@@ -52,7 +52,11 @@ signing in with GitHub, see [GitHub setup](github-setup.md).
   on its colour, and its chip shows in that colour on every card. In-house has no
   Settings.
 - **Themes and phones:** light, dark or auto theme (follows your system), switchable in
-  **Your profile** under **Preferences**. On phones the sidebar becomes a slide-out menu.
+  **Your profile** under **Preferences**. On phones the sidebar becomes a slide-out menu, and the top bar names the page
+  (on a project: its colour dot and name). A project's stage is a small card with **Move on**; tap the card to see every stage.
+  **Documents**, **Settings** and **Compact view** sit in the **⋯** button in the top bar, and the round **+** at the bottom right
+  gives **Add item** and **Quick add**. A small badge in the top bar appears only while changes aren't saved yet (tap it to retry).
+  Empty priority columns fold into one line, and on the Archive the pickers sit behind one **Filters** button.
 
 ## Adding items
 
@@ -251,8 +255,10 @@ When units are set up, everyone picks a role once, the first time they sign in:
   and fully manages their own private projects. On a shared project the stages are read
   only. Agents can **Leave** a shared project.
 - **Admin:** set by the person running the server (`ADMIN_USERS`), never picked. Admins
-  can do everything an SE can, and in **Your profile** a **People** list lets them
-  switch anyone between SE and Agent.
+  can do everything an SE can, and in **Your profile** the **People** row opens a window where they
+  can search by username or unit and switch anyone between SE and Agent.
+
+In **Your profile**, the unit card has one row of buttons: **Rename** and **Change character** (SEs and Admins) on the left, and the red **Leave unit** on the right.
 
 An SE has to be in a unit, so the setup card keeps asking until they create or join one. Your role stays when you leave a unit. Without units there are no roles.
 

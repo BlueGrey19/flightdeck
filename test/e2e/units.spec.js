@@ -86,7 +86,7 @@ test.describe('units', () => {
     ok(await page.locator('#unitCard').isHidden(), 'no setup card when in a unit');
     await page.click('#who');
     const panel = page.locator('#acUnit');
-    ok(/Code Red/.test(await panel.textContent()) && /@me, @matt/.test(await panel.textContent()), 'panel shows the unit and its members');
+    ok(/Code Red/.test(await panel.textContent()) && /@me\b[\s\S]*@matt/.test(await panel.textContent()), 'panel shows the unit and its members');
     ok(await panel.locator('svg.uchar').count() === 1, 'and its character');
     // rename: a taken name is refused, a free one works
     await page.click('#acRename');

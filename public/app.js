@@ -644,12 +644,13 @@
         : (gh ? 'Can’t reach GitHub' : 'Can’t reach the server') + ' · retrying',
       offline: n ? 'Offline · ' + waiting + ' waiting' : 'Offline · showing saved copy'
     }[state];
+    var short = { ok: '', saving: 'Saving…', pending: n ? 'Not saved · ' + n + ' waiting' : 'Not saved · retry', offline: n ? 'Offline · ' + n + ' waiting' : 'Offline' }[state];
     var tip = state === 'pending' || state === 'offline'
       ? 'Your changes are kept in this browser and will be saved automatically. Click to try again now.'
       : (gh ? 'Every change is saved as a commit in your GitHub repo.' : 'Changes are saved to this computer.');
     document.querySelectorAll('[data-sync]').forEach(function (el) {
       el.dataset.state = state;
-      el.querySelector('.sync-txt').textContent = text;
+      el.querySelector('.sync-txt').textContent = el.hasAttribute('data-short') ? short : text; // the phone top bar badge says it briefly
       el.title = tip;
       el.setAttribute('aria-label', text + '. ' + tip);
     });
@@ -945,6 +946,7 @@
     return PROJ_COLORS.some(function (c) { return c.k && c.k === k; }) ? k : '';
   }
   function pcVar(k) { return k ? 'var(--pc-' + k + ')' : 'var(--purple)'; }
+  function pcDot(k) { return k ? 'var(--pc-' + k + '-d, var(--pc-' + k + '))' : 'var(--purple)'; } // bright shade for dots and swatches
   function colorName(k) {
     for (var i = 0; i < PROJ_COLORS.length; i++) if (PROJ_COLORS[i].k === k) return PROJ_COLORS[i].name;
     return PROJ_COLORS[0].name;
@@ -1101,9 +1103,11 @@
     var bwho = Crew.BAND[p.k];
     var hint = solo || cat ? '' : Crew.sprite(bwho, 'sleep', 22, true);
 
-    var h = '<section class="band ' + (cat ? 'cat-' : '') + p.k + '" data-band="' + p.k + '">';
+    var none = !(filters.view === 'done' ? done.length : open.length || (filters.view === 'all' && done.length)); // nothing to show: one line on a phone
+    var h = '<section class="band ' + (cat ? 'cat-' : '') + p.k + (none ? ' band-empty' : '') + '" data-band="' + p.k + '">';
     h += '<div class="band-head"><span class="band-dot"></span>' + (solo || cat ? '' : Crew.slotHTML(p.k, bwho, Crew.bandMood(all, bwho), 26)) + '<h2 class="band-name">' + p.name + '</h2>';
     if (openCount) h += '<span class="band-count" title="Not done">' + openCount + '</span>';
+    if (none) h += '<span class="band-none">Nothing open</span>';
     h += '<button class="band-add" data-act="band-add" data-p="' + p.k + '" title="Add a ' + p.name + ' item" aria-label="Add a ' + p.name + ' item">' + ICON.plus + '</button></div>';
 
     if (filters.view === 'done') {
@@ -1186,7 +1190,7 @@
     if (filters.q.trim()) f.push({ k: 'q', lab: 'Search', v: '“' + filters.q.trim() + '”' });
     if (!f.length) return '';
     return f.map(function (x) {
-      return '<span class="fchip">' + x.lab + ': <b>' + esc(x.v) + '</b><button data-clear="' + x.k + '" aria-label="Remove ' + x.lab.toLowerCase() + ' filter" title="Remove">' +
+      return '<span class="fchip' + (x.k === 'project' ? ' fchip-proj' : '') + '">' + x.lab + ': <b>' + esc(x.v) + '</b><button data-clear="' + x.k + '" aria-label="Remove ' + x.lab.toLowerCase() + ' filter" title="Remove">' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></span>';
     }).join('') + (f.length > 1 ? '<button class="fclear" data-clear="all">Clear all</button>' : '');
   }
@@ -1223,6 +1227,7 @@
     });
   });
 
+  var boardTop = 'Board';
   function render() {
     var scoped = board.items.filter(inScope);
     var showProject = filters.project === 'all';
@@ -1236,6 +1241,10 @@
     else if (filters.project !== 'all') title = esc(filters.project);
     else if (filters.group !== 'all') title = esc(filters.group);
     document.getElementById('boardTitle').innerHTML = title;
+    // the phone top bar carries the board's name (the big title is hidden there)
+    var pj = filters.project !== 'all' && !ih && filters.project !== '(no project)' && prioF === 'all';
+    boardTop = title === 'All items' ? 'Board' : (pj ? '<i class="top-dot" style="--c:' + pcDot(projColor(filters.project)) + '"></i>' : '') + title;
+    if (page === 'board') document.getElementById('topTitle').innerHTML = boardTop;
     renderAgentSwitch();
     // One priority on screen: its own crew member leads the page; otherwise Blip does (In-house: the whole crew).
     var soloWho = prioF !== 'all' && Crew.BAND[prioF];
@@ -1296,7 +1305,8 @@
   /* ---------- stage track (board filtered to one project) ---------- */
   var stageBarEl = document.getElementById('stageBar');
   function renderStageBar() {
-    var name = filters.project;
+    var name = filters.project, more = document.getElementById('topMore');
+    more.hidden = true; // the phone's ⋯ menu (Documents, Settings, Compact view) only belongs to a staged project
     if (name === 'all' || name === '(no project)' || board.projects.indexOf(name) < 0) {
       stageBarEl.hidden = true; stageBarEl.innerHTML = ''; return;
     }
@@ -1327,12 +1337,18 @@
     });
     h += '</div>';
     var last = cur === STAGES.length - 1;
+    // phone: a compact card instead of the track (tap it to show the track again); desktop hides it
+    h += '<div class="stage-card"><button type="button" class="stage-info" data-stage-toggle="1" aria-expanded="' + stageBarEl.classList.contains('show-track') + '" aria-label="Stage ' + (cur + 1) + ' of ' + STAGES.length + ': ' + STAGES[cur].name + '. Show all stages">' +
+      '<b>' + STAGES[cur].name + '</b><span>Stage ' + (cur + 1) + ' of ' + STAGES.length + (last ? '' : ' · next: ' + STAGES[cur + 1].name) + '</span>' +
+      '<span class="stage-dashes" aria-hidden="true">' + STAGES.map(function (_, i) { return '<i class="' + (i < cur ? 'done' : i === cur ? 'cur' : '') + '"></i>'; }).join('') + '</span></button>' +
+      (ro ? '' : '<button type="button" class="btn primary sm" data-stage-go="1"' + (last ? ' aria-label="Close project"' : '') + '>Move on</button>') + '</div>';
     if (!ro) h += '<button type="button" class="btn primary sm stage-next" data-stage-next="1">' +
       (last ? 'Close project' : 'Move to ' + STAGES[cur + 1].name) + '</button>';
     h += snipsBtn(name) + docsBtn(name);
     h += '<button type="button" class="btn sm stage-snips" data-settings="1" aria-haspopup="dialog" title="Colour, sharing, close and remove">' + ICON.wrench + 'Settings</button>';
     stageBarEl.innerHTML = h;
     stageBarEl.hidden = false;
+    more.hidden = false;
     // On a narrow screen the track scrolls sideways: keep the current stage in view.
     var tr = stageBarEl.querySelector('.stage-track'), seg = stageBarEl.querySelector('.stage-seg.cur');
     if (tr.scrollWidth > tr.clientWidth) tr.scrollLeft = Math.max(0, seg.offsetLeft - 40);
@@ -1381,7 +1397,9 @@
       change({ t: 'item.batch', m: 'POST', u: '/api/items/batch', b: { items: items }, k: items[0].id, label: items.length + ' items' });
       return;
     }
-    if (e.target.closest('[data-stage-next]')) {
+    var tg = e.target.closest('[data-stage-toggle]');
+    if (tg) { tg.setAttribute('aria-expanded', String(stageBarEl.classList.toggle('show-track'))); return; }
+    if (e.target.closest('[data-stage-next], [data-stage-go]')) {
       var cur = stageIdx(projStage(name));
       if (cur === STAGES.length - 1) closeProject(name); else moveProjectStage(name, STAGES[cur + 1].k);
       return;
@@ -1434,7 +1452,7 @@
       var pk = projColor(p);
       return '<button class="nav-item" data-nav="project" data-v="' + esc(p) + '"' + (pk ? ' style="--acc:' + pcVar(pk) + '"' : '') +
         (page === 'board' && filters.project === p ? ' aria-current="page"' : '') + '>' +
-        '<span class="nav-dot" style="--c:' + pcVar(projColor(p)) + '"></span><span class="nav-name">' + esc(p) + sharedBadge(p) +
+        '<span class="nav-dot" style="--c:' + pcDot(projColor(p)) + '"></span><span class="nav-name">' + esc(p) + sharedBadge(p) +
         (staged(p) && board.projects.indexOf(p) >= 0 ? '<span class="nav-stage"> · ' + stageName(projStage(p)) + '</span>' : '') +
         '</span><span class="nav-count">' + (n || '') + '</span>' + projectDot(p) + '</button>';
     }).join('') : '<p class="nav-empty">No projects yet</p>';
@@ -1613,6 +1631,23 @@
   document.getElementById('layoutSw').addEventListener('click', function (e) {
     var b = e.target.closest('[data-layout]'); if (!b) return;
     layout = b.dataset.layout; setPref('tb-layout', layout); render();
+  });
+  // Phone: ⋯ in the top bar (project extras) and the floating + (add).
+  var topMoreBtn = document.getElementById('topMore'), fabBtn = document.getElementById('fab');
+  topMoreBtn.addEventListener('click', function () {
+    if (popAnchor === topMoreBtn) return closePop(true);
+    var name = filters.project;
+    openPop(topMoreBtn, '<button role="menuitem" data-m="docs">Documents · ' + docsOf(name).length + '</button><button role="menuitem" data-m="settings">Settings</button>' +
+      '<button role="menuitemcheckbox" data-m="compact" aria-checked="' + (layout === 'compact') + '">Compact view</button>', function (d) {
+      if (d.m === 'docs') openDocs(name); else if (d.m === 'settings') openSettings(name);
+      else { layout = layout === 'compact' ? 'cards' : 'compact'; setPref('tb-layout', layout); render(); }
+    });
+  });
+  fabBtn.addEventListener('click', function () {
+    if (popAnchor === fabBtn) return closePop(true);
+    openPop(fabBtn, '<button role="menuitem" data-m="add">Add item</button><button role="menuitem" data-m="qa">Quick add</button>', function (d) {
+      document.getElementById(d.m === 'add' ? 'addBtn' : 'qaBtn').click();
+    });
   });
   // Group filter on the board: works alongside the priority/project/search filters.
   var groupFilterBtn = document.getElementById('groupFilter');
@@ -3367,7 +3402,7 @@
     if (popAnchor === anchor) return closePop(true);
     var html = '<p class="pop-label">' + esc(label) + '</p><div class="swatch-grid">' + PROJ_COLORS.map(function (c) {
       return '<button class="swatch" role="menuitemradio" data-color="' + c.k + '" aria-checked="' + (c.k === current) + '" ' +
-        'aria-label="' + c.name + '" title="' + c.name + '"><span class="sw" style="--c:' + pcVar(c.k) + '"></span></button>';
+        'aria-label="' + c.name + '" title="' + c.name + '"><span class="sw" style="--c:' + pcDot(c.k) + '"></span></button>';
     }).join('') + '</div>';
     openPop(anchor, html, function (d) { onPick(d.color || ''); });
   }
@@ -3381,7 +3416,7 @@
   // ----- new project -----
   var npColorBtn = document.getElementById('npColor');
   function syncNewColorBtn() {
-    npColorBtn.querySelector('.sw').style.setProperty('--c', pcVar(newProjColor));
+    npColorBtn.querySelector('.sw').style.setProperty('--c', pcDot(newProjColor));
     npColorBtn.setAttribute('aria-label', 'Colour for the new project: ' + colorName(newProjColor));
     npColorBtn.title = 'Colour: ' + colorName(newProjColor);
   }
@@ -3470,7 +3505,7 @@
     var nameCard = name !== IN_HOUSE && (!s || canShare()) ? '<div class="acct-unit"><h3>Name</h3><div class="ps-name"><div class="fld"><label class="sr-only" for="psNameIn">Project name</label><input id="psNameIn" maxlength="80" value="' + esc(name) + '"></div>' +
       '<button class="btn sm" id="psNameSave">Rename</button></div><p class="psub" id="psNameOff" hidden>Renaming needs a connection. Try again once you’re back online.</p><p class="merr" id="psNameErr" role="alert"></p></div>' : '';
     h += '<div class="ps-pair">' + nameCard + '<div class="acct-unit"><h3>Colour</h3><div class="ps-row"><button class="swatch-btn" data-color-for="' + esc(name) + '" aria-haspopup="menu" aria-expanded="false" ' +
-      'aria-label="Colour for ' + esc(name) + ': ' + colorName(k) + '" title="Colour: ' + colorName(k) + '"><span class="sw" style="--c:' + pcVar(k) + '"></span></button></div></div></div>';
+      'aria-label="Colour for ' + esc(name) + ': ' + colorName(k) + '" title="Colour: ' + colorName(k) + '"><span class="sw" style="--c:' + pcDot(k) + '"></span></button></div></div></div>';
     var shareBtn = '<div class="acct-btns"><button class="btn sm" id="psShare">' + 'Share…' + '</button></div>';
     h += '<div class="acct-unit"><h3>Sharing</h3>';
     if (!s) {
@@ -4044,10 +4079,10 @@
     if (unitsOn && myUnit) {
       h += '<div class="acct-unit"><h3>Your unit</h3><div class="acct-unit-top">' + charHTML(myUnit.char, 64) +
         '<div><b>' + esc(myUnit.name) + '</b><span class="acct-members"><span class="acct-mcount">' + plural(myUnit.members.length, 'member', 'members') + '</span>' +
-        esc(myUnit.members.map(function (m) { return '@' + m; }).join(', ')) + '</span></div></div>' +
+        myUnit.members.map(function (m) { return '<span class="acct-m">' + avatarHTML(m) + '@' + esc(m) + '</span>'; }).join(' ') + '</span></div></div>' +
         achievementsHTML(myUnit) +
-        (se ? '<div class="acct-btns"><button class="btn sm" id="acRename">Rename</button><button class="btn sm" id="acChange">Change character</button></div>' : '') +
-        '<div class="acct-leave"><button class="btn sm danger" id="acLeave">Leave unit</button></div></div>';
+        '<div class="acct-btns">' + (se ? '<button class="btn sm" id="acRename">Rename</button><button class="btn sm" id="acChange">Change character</button>' : '') +
+        '<button class="btn sm danger acct-leave" id="acLeave">Leave unit</button></div></div>';
     } else if (unitsOn && myRole) {
       h += '<div class="acct-unit"><h3>Your unit</h3><p class="psub">You’re not in a unit. ' + (se ? 'You need one to share projects. ' : '') + 'You can still join projects others share with you.</p>' +
         '<div class="acct-btns">' + (se ? '<button class="btn primary sm" id="acCreate">Create a unit</button>' : '') + '<button class="btn ' + (se ? '' : 'primary ') + 'sm" id="acJoin">Join a unit</button></div></div>';
@@ -4062,41 +4097,67 @@
       : '<p class="psub" role="status">No badges yet. Win a race to earn one.</p>') + '</div>';
   }
   // Admin only: everyone known (roles and units) with an SE / Agent toggle.
-  function peopleHTML() {
+  function peopleLogins() {
     var logins = [];
     function add(l) { l = String(l).toLowerCase(); if (logins.indexOf(l) < 0) logins.push(l); }
     Object.keys(people).forEach(add); admins.forEach(add);
     allUnits.forEach(function (u) { u.members.forEach(add); });
     logins.sort();
-    return '<div class="acct-unit"><h3>People</h3><ul class="plist ppl" id="acPeople">' + logins.map(function (l) {
+    return logins;
+  }
+  function peopleHTML() {
+    var logins = peopleLogins();
+    return '<div class="acct-unit"><button type="button" class="btn sm ppl-open" id="acPeopleOpen" aria-haspopup="dialog">People · ' + logins.length + ' <span aria-hidden="true">›</span></button></div>';
+  }
+  // A person's public GitHub picture over their first letter, which shows when it can't load (offline, local mode).
+  function avatarHTML(l) {
+    var gh = (sessionNow || {}).mode === 'github';
+    return '<span class="pav" aria-hidden="true">' + esc(String(l).charAt(0).toUpperCase()) +
+      (gh ? '<img src="https://github.com/' + encodeURIComponent(l) + '.png?size=64" alt="" loading="lazy">' : '') + '</span>';
+  }
+  document.addEventListener('error', function (e) { if (e.target.matches && e.target.matches('.pav img')) e.target.remove(); }, true);
+  function peopleListHTML() {
+    var logins = peopleLogins();
+    return logins.map(function (l) {
       var u = allUnits.filter(function (x) { return x.members.some(function (m) { return m.toLowerCase() === l; }); })[0];
       var ctl = admins.indexOf(l) >= 0 ? '<span class="role-badge">Admin</span>'
         : '<div class="seg-toggle" role="group" aria-label="Role of @' + esc(l) + '">' + ['se', 'agent'].map(function (r) {
           return '<button type="button" data-login="' + esc(l) + '" data-r="' + r + '" aria-pressed="' + (people[l] === r) + '">' + ROLE_NAME[r] + '</button>';
         }).join('') + '</div>';
-      return '<li><span class="pn">@' + esc(l) + '<small class="ppl-unit">' + (u ? esc(u.name) : 'No unit') + '</small></span>' + ctl + '</li>';
-    }).join('') + '</ul></div>';
+      return '<li data-q="' + esc(l + ' ' + (u ? u.name : '').toLowerCase()) + '">' + avatarHTML(l) + '<span class="pn">@' + esc(l) + '<small class="ppl-unit">' + (u ? esc(u.name) : 'No unit') + '</small></span>' + ctl + '</li>';
+    }).join('');
   }
+  var pplBg = document.getElementById('pplBg'), pplList = document.getElementById('acPeople'), pplQ = document.getElementById('pplQ');
+  function renderPeople() { pplList.innerHTML = peopleListHTML(); filterPeople(); }
+  function filterPeople() {
+    var q = pplQ.value.trim().toLowerCase();
+    Array.prototype.forEach.call(pplList.children, function (li) { li.hidden = q && li.dataset.q.indexOf(q) < 0; });
+  }
+  pplQ.addEventListener('input', filterPeople);
+  function closePeople() { pplBg.classList.remove('open'); }
+  document.getElementById('pplX').addEventListener('click', closePeople);
+  pplBg.addEventListener('click', function (e) { if (e.target === pplBg) closePeople(); });
   document.getElementById('who').addEventListener('click', function () { openAccount(); });
   document.getElementById('who').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAccount(); } });
   document.getElementById('acX').addEventListener('click', closeAccount);
   acctBg.addEventListener('click', function (e) { if (e.target === acctBg) closeAccount(); });
   acUnitEl.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.login) {
-      if (b.getAttribute('aria-pressed') === 'true') return;
-      api('POST', '/api/units/role', { login: b.dataset.login, role: b.dataset.r }).then(function (r) {
-        people[r.login] = r.role; renderAccount();
-        toast('@' + r.login + ' is now ' + (r.role === 'se' ? 'an SE' : 'an Agent') + '.', true);
-      }, function (er) { toast(unitsErr(er)); });
-      return;
-    }
+    if (b.id === 'acPeopleOpen') { pplQ.value = ''; renderPeople(); pplBg.classList.add('open'); pplQ.focus(); return; }
     if (b.id === 'acRoleSe' || b.id === 'acRoleAgent') chooseRole(b.id === 'acRoleSe' ? 'se' : 'agent');
     else if (b.id === 'acCreate') openBuilder('create');
     else if (b.id === 'acChange') openBuilder('change');
     else if (b.id === 'acJoin') openJoin();
     else if (b.id === 'acRename') openRename();
     else if (b.id === 'acLeave') leaveUnit();
+  });
+  pplList.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-login]');
+    if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    api('POST', '/api/units/role', { login: b.dataset.login, role: b.dataset.r }).then(function (r) {
+      people[r.login] = r.role; renderAccount(); renderPeople();
+      toast('@' + r.login + ' is now ' + (r.role === 'se' ? 'an SE' : 'an Agent') + '.', true);
+    }, function (er) { toast(unitsErr(er)); });
   });
   document.getElementById('ucSe').addEventListener('click', function () { chooseRole('se'); });
   document.getElementById('ucAgent').addEventListener('click', function () { chooseRole('agent'); });
@@ -5008,6 +5069,8 @@
     if (!archive) { archListEl.innerHTML = '<p class="empty">Loading…</p>'; return; }
     var items = archive.items.filter(function (it) { return !agentHides(it); });
     renderAgentSwitch(document.getElementById('archAgSw'), archive.items, archFilter.project);
+    var nf = ['project', 'stage', 'group'].filter(function (k) { return archFilter[k] !== 'all'; }).length;
+    document.getElementById('archFilters').textContent = nf ? 'Filters · ' + nf : 'Filters';
 
     var names = [];
     items.forEach(function (it) { var n = archProjName(it); if (names.indexOf(n) < 0) names.push(n); });
@@ -5098,6 +5161,10 @@
   archSearch.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && archSearch.value) { e.stopPropagation(); archSearch.value = ''; archFilter.q = ''; renderArchive(); }
   });
+  document.getElementById('archFilters').addEventListener('click', function () {
+    var on = document.querySelector('.arch-filters').classList.toggle('fopen');
+    this.setAttribute('aria-expanded', String(on));
+  });
   archProjSel.addEventListener('change', function () { archFilter.project = archProjSel.value; renderArchive(); });
   archStageSel.addEventListener('change', function () { archFilter.stage = archStageSel.value; renderArchive(); });
   archGrpSel.addEventListener('change', function () { archFilter.group = archGrpSel.value; renderArchive(); });
@@ -5164,9 +5231,9 @@
   document.getElementById('tsPrev').innerHTML = ICON.chevl;
   document.getElementById('tsNext').innerHTML = ICON.chevr;
   tsCopyBtn.innerHTML = ICON.copy + '<span>Copy</span>';
-  tsCsvBtn.innerHTML = ICON.down + '<span>Download CSV</span>';
+  tsCsvBtn.innerHTML = ICON.down + '<span class="lab-long">Download CSV</span><span class="lab-short">CSV</span>';
   tsMoreBtn.innerHTML = ICON.dots;
-  tsCopyBtn.setAttribute('aria-label', 'Copy'); tsCsvBtn.setAttribute('aria-label', 'Download CSV'); // names for the phone's icon-only buttons
+  tsCopyBtn.setAttribute('aria-label', 'Copy'); tsCsvBtn.setAttribute('aria-label', 'Download CSV'); // (the ⋯ button is the only icon-only one on a phone)
 
   function tsVal(mins) { return tsExact ? mins : TU.roundUp15(mins); }
   function tsNoProj(p) { return p === '(no project)' ? '' : p; }
@@ -5344,7 +5411,7 @@
       var gt = wk ? g.total : g.cells[sel]; if (!gt) return;
       any = true;
       var k = projColor(g.project);
-      h += '<div class="tsp-grp"><div class="tsp-gh"><span class="tsp-dot"' + (k ? ' style="--pc:' + pcVar(k) + '"' : '') + '></span><span class="tsp-gn">' + esc(g.project) + '</span>' +
+      h += '<div class="tsp-grp"><div class="tsp-gh"><span class="tsp-dot"' + (k ? ' style="--pc:' + pcDot(k) + '"' : '') + '></span><span class="tsp-gn">' + esc(g.project) + '</span>' +
         (wk ? '' : tsTickHTML(g, sel, day)) + '<b>' + TU.fmtMins(gt) + '</b></div>';
       g.rows.forEach(function (r) {
         var v = wk ? r.total : r.cells[sel]; if (!v) return;
@@ -5458,7 +5525,7 @@
     document.getElementById('lwList').innerHTML = r.days.map(function (d) {
       return '<div class="lw-row"><span class="lw-day">' + TU.dayLabel(d.day) + '</span><span class="lw-chips">' + d.projects.map(function (p) {
         var k = projColor(p);
-        return '<span class="lw-chip"><i' + (k ? ' style="--pc:' + pcVar(k) + '"' : '') + '></i>' + esc(p) + '</span>';
+        return '<span class="lw-chip"><i' + (k ? ' style="--pc:' + pcDot(k) + '"' : '') + '></i>' + esc(p) + '</span>';
       }).join('') + d.changed.map(function (p) { return '<span class="lw-chg">' + esc(p) + ' changed since you ticked it</span>'; }).join('') +
         '</span><b>' + TU.fmtMins(d.mins) + '</b></div>';
     }).join('') + '<div class="lw-foot"><span>Not logged with the company</span><b>' + TU.fmtMins(r.total) + '</b></div>';
@@ -5576,6 +5643,7 @@
       if (ujBg.classList.contains('open')) return closeJoin();
       if (ubBg.classList.contains('open')) return closeBuilder();
       if (shareBg.classList.contains('open')) return closeShare();
+      if (pplBg.classList.contains('open')) return closePeople();
       if (acctBg.classList.contains('open')) return closeAccount();
       if (invBg.classList.contains('open')) return invBg.classList.remove('open');
       if (psBg.classList.contains('open')) return closeSettings();
@@ -5778,7 +5846,7 @@
     document.getElementById('archiveView').hidden = page !== 'archive';
     document.getElementById('timesheetView').hidden = page !== 'timesheet';
     document.getElementById('raceView').hidden = page !== 'race';
-    document.getElementById('topTitle').textContent = { snippets: 'Snippets', archive: 'Archive', timesheet: 'Timesheet', race: 'Race', board: 'Board' }[page];
+    document.getElementById('topTitle').innerHTML = page === 'board' ? boardTop : { snippets: 'Snippets', archive: 'Archive', timesheet: 'Timesheet', race: 'Race' }[page];
     try { history.replaceState(null, '', page === 'board' ? location.pathname : '#' + page); } catch (_) {}
     if (page === 'snippets' && !snipsLoaded) loadSnippets();
     if (page === 'archive') { if (!archLoaded) loadArchive(); else renderArchive(); }

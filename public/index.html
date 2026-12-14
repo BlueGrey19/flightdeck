@@ -163,10 +163,17 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
       <span class="topbar-title" id="topTitle">Board</span>
+      <button type="button" class="live top-sync" data-sync data-short data-state="ok"><i aria-hidden="true"></i><span class="sync-txt">Saved locally</span></button>
+      <button type="button" class="icon-btn" id="topMore" aria-label="Project menu" aria-haspopup="menu" aria-expanded="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      </button>
     </header>
 
     <!-- The running timer: a floating pill, on every page -->
     <div class="timerbar" id="timerBar" hidden></div>
+
+    <!-- Phone: floating add button (Add item / Quick add) -->
+    <button type="button" class="fab" id="fab" aria-label="Add" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 
     <!-- Sign-in / first-run setup (GitHub mode) -->
     <section class="gate" id="gate" hidden></section>
@@ -249,9 +256,12 @@
           <input class="search" id="archSearch" type="search" placeholder="Search the archive…" autocomplete="off" aria-label="Search the archive">
           <kbd>/</kbd>
         </div>
-        <div class="arch-sel"><label class="sr-only" for="archProj">Project</label><select id="archProj"></select></div>
-        <div class="arch-sel"><label class="sr-only" for="archStage">Stage</label><select id="archStage"></select></div>
-        <div class="arch-sel"><label class="sr-only" for="archGrp">Group</label><select id="archGrp"></select></div>
+        <button type="button" class="tool-btn arch-fbtn" id="archFilters" aria-expanded="false" aria-controls="archPan">Filters</button>
+        <div class="arch-pan" id="archPan">
+          <div class="arch-sel"><label class="sr-only" for="archProj">Project</label><select id="archProj"></select></div>
+          <div class="arch-sel"><label class="sr-only" for="archStage">Stage</label><select id="archStage"></select></div>
+          <div class="arch-sel"><label class="sr-only" for="archGrp">Group</label><select id="archGrp"></select></div>
+        </div>
       </div>
       <div id="archBanner"></div>
       <div id="archList" class="arch-list"><p class="empty">Loading…</p></div>
@@ -515,6 +525,18 @@
   </div>
 </div>
 
+
+<!-- People (Admin only, opened from the profile) -->
+<div class="modal-bg" id="pplBg">
+  <div class="modal ppl-win" role="dialog" aria-modal="true" aria-labelledby="pplTitle">
+    <div class="acct-head">
+      <h2 id="pplTitle">People</h2>
+      <button type="button" class="btn sm icon" id="pplX" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <input type="search" class="search" id="pplQ" placeholder="Search by name or unit" aria-label="Search people">
+    <ul class="plist ppl" id="acPeople"></ul>
+  </div>
+</div>
 <!-- Unit builder: create a unit or change its character -->
 <div class="modal-bg" id="ubBg">
   <div class="modal ub" role="dialog" aria-modal="true" aria-labelledby="ubTitle">

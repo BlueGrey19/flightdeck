@@ -54,7 +54,7 @@ test('sidebar search', async ({ browser, app }, testInfo) => {
   const order = await page.$$eval('#nav .nav-item[id], #navSnips', els => els.filter(e => !e.hidden).map(e => e.id).filter(id => /^nav(Timesheet|Race|ProjHead|Board|Archive|Inv|Snips)$/.test(id)));
   ok(order.join() === 'navTimesheet,navRace,navProjHead,navBoard,navArchive,navSnips', 'menu order: ' + order);
   ok(await page.evaluate(() => { const n = document.getElementById('nav'), s = document.getElementById('navSnips'); return !n.contains(s) && s.parentNode.classList.contains('side-foot') && s.nextElementSibling.hasAttribute('data-sync') && s.nextElementSibling.nextElementSibling.id === 'who'; }), 'Snippets, sync status, profile pinned in that order below the menu');
-  ok(await page.locator('#side [data-sync]').count() === 1 && await page.locator('main [data-sync], .main [data-sync]').count() === 0, 'one sync status, in the side menu');
+  ok(await page.locator('#side [data-sync]').count() === 1 && await page.locator('main [data-sync]:not(.top-sync), .main [data-sync]:not(.top-sync)').count() === 0, 'one sync status, in the side menu (plus the phone badge)');
 
   /* ---------- reopening the last screen ---------- */
   await page.click('#navProjects [data-v="Alpha"]');

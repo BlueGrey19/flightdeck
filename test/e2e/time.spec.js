@@ -608,7 +608,7 @@ test.describe('timesheet', () => {
     await page.click('#navTimesheet');
     await page.waitForSelector('#tsBody .ts-table');
     const txt = async loc => ((await loc.textContent()) || '').replace(/\s+/g, ' ').trim();
-    const rowCells = async loc => (await loc.locator('th, td').allTextContents()).map(s => s.replace(/\s+/g, ' ').trim());
+    const rowCells = async loc => (await loc.locator('th, td').allTextContents()).map(s => s.replace('Logged', '').replace(/\s+/g, ' ').trim()); // the company-log tick's label
     const rowOf = title => page.locator('#tsBody tr', { has: page.locator('th', { hasText: title }) });
 
     ok((await txt(page.locator('#tsRange'))) === 'Mon 23 Nov – Sun 29 Nov 2026', 'week range: ' + await txt(page.locator('#tsRange')));
