@@ -361,6 +361,8 @@ Small pixel-art characters keep you company. They are decoration only and never 
 
 - Unsaved changes are kept in the browser (they survive a refresh) and retried until
   they save, one GitHub commit each. Click the label to retry straight away.
+- Your board refreshes when you switch back to the tab, so changes made on another
+  device show up (not while a window is open, you're typing, or changes are waiting to save).
 - If the app is opened while GitHub can't be reached, it shows your last saved copy of
   the board, snippets and archive.
 

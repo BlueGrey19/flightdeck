@@ -840,6 +840,15 @@
   setInterval(refreshShared, 60000);
   document.addEventListener('visibilitychange', refreshShared);
 
+  // Back on the tab: re-read the own board, unless that would lose unsaved changes or wipe what's being typed.
+  document.addEventListener('visibilitychange', function () {
+    var a = document.activeElement;
+    if (document.visibilityState !== 'visible' || !boardLoaded || queue.length || flushing) return;
+    if (document.querySelector('.modal-bg.open') || appEl.classList.contains('gated')) return;
+    if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+    loadBoard();
+  });
+
   function loadBoard() {
     // Opened while the server was unreachable (or asleep): show the saved copy
     // straight away instead of waiting for this request to time out too.

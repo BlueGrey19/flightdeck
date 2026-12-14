@@ -136,3 +136,39 @@ test('sync', async ({ browser, app }, testInfo) => {
 
   done();
 });
+
+test('switching back to the tab re-reads the board, but not over a dialog or typing', async ({ page, app }, testInfo) => {
+  const { ok, done } = checks(testInfo);
+  const addElsewhere = title => page.evaluate(t => fetch('/api/items', { method: 'POST', headers: { 'X-Triage': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ title: t }) }).then(r => r.status), title);
+  const comeBack = () => page.evaluate(() => {
+    const vis = s => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s }); document.dispatchEvent(new Event('visibilitychange')); };
+    vis('hidden'); vis('visible');
+  });
+  const card = t => page.locator('.card[aria-label="' + t + '"]');
+
+  await page.goto(app.baseURL);
+  await page.waitForSelector('#board .card, #board .empty');
+
+  ok(await addElsewhere('From another tab') === 200, 'added on the server behind the page');
+  await comeBack();
+  await card('From another tab').waitFor({ timeout: 5000 });
+  ok(true, 'change made elsewhere shows after switching back, no reload');
+
+  // a dialog is open with text typed in: nothing is re-read or wiped
+  await page.keyboard.press('n');
+  await page.fill('#mTitleIn', 'Half typed');
+  await addElsewhere('Second from elsewhere');
+  await comeBack();
+  await page.waitForTimeout(700);
+  ok(await page.inputValue('#mTitleIn') === 'Half typed', 'typed text kept while the dialog is open');
+  ok(await card('Second from elsewhere').count() === 0, 'board not re-read while the dialog is open');
+
+  // dialog closed: the next return picks it up
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await comeBack();
+  await card('Second from elsewhere').waitFor({ timeout: 5000 });
+  ok(true, 'picked up once the dialog is closed');
+
+  done();
+});
