@@ -34,6 +34,7 @@ signing in with GitHub, see [GitHub setup](github-setup.md).
   its arrow folds the four priorities under it, and **Projects** folds open and shut too
   (remembered on this device). Clicking a project or a priority filters the board. When you
   come back, the app reopens the screen you were last on.
+  The small **↕** button on the Projects row puts the list in reorder mode: drag a project by its **≡** handle (or focus the handle and press ↑ or ↓). Each move is saved at once; Escape or **Done** finishes, and Escape during a drag puts the project back. The order is yours alone and follows you between devices; In-house stays on top.
   The board itself has a **group filter** and **search**. They combine (e.g. Project: Acme + Group: Books),
   and every active filter shows as a removable chip under the title.
 - **Status pills** in the header show counts and work as filters too, next to a

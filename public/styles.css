@@ -187,6 +187,15 @@ a { color: var(--acc); }
   background: none; color: var(--text-3); cursor: pointer;
 }
 .nav-caret:hover { background: var(--panel-3); color: var(--text); }
+.nav-caret.txt { width: auto; padding: 0 8px; font-size: 12px; font-weight: 600; }
+.nav-re { cursor: default; } .nav-re:hover { background: none; color: var(--text-2); }
+.nav-re { transition: transform .15s; } .nav-re.dragging { transition: none; position: relative; z-index: 2; opacity: .92; background: var(--panel-3); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.nav-grip { flex: none; width: 24px; height: 24px; padding: 0; margin: 0 -2px 0 -4px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--text-3); cursor: grab; touch-action: none; }
+.nav-grip svg { display: block; }
+.nav-grip-gap { flex: none; width: 24px; margin: 0 -2px 0 -4px; } /* In-house: an empty spot so the dots line up */
+.nav-grip:hover { background: var(--panel-3); color: var(--text); } .nav-re.dragging .nav-grip { cursor: grabbing; }
+/* the side menu clips an outside outline at its edge: draw these inside */
+.nav-caret:focus-visible, .nav-grip:focus-visible { outline-offset: -2px; }
 .nav-chev { margin-left: auto; width: 14px; height: 14px; color: var(--text-3); transition: transform .2s; }
 .nav-item[aria-expanded="false"] .nav-chev, .nav-caret[aria-expanded="false"] .nav-chev { transform: rotate(-90deg); }
 
@@ -1158,6 +1167,15 @@ button.chip.proj:hover { background: color-mix(in srgb, var(--pc, var(--purple))
 /* ---------- the crew (pixel mascots) ---------- */
 svg.sp { display: block; overflow: visible; fill: none; stroke: none; shape-rendering: crispEdges; filter: drop-shadow(0 0 var(--glow) var(--g)); flex: none; }
 .crew-slot { display: inline-flex; flex: none; line-height: 0; }
+/* All items header: pilot Hoot in a radar disc (the app icon's navy disc, teal rings and fading sweep) */
+.radar { position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%; background: #0f1430; box-shadow: inset 0 0 0 1.5px rgba(45,212,191,.45); overflow: hidden; }
+.radar::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 250deg, rgba(45,212,191,.5) 360deg); }
+.radar::after { content: ""; position: absolute; inset: 11px; border-radius: 50%; border: 1px solid rgba(45,212,191,.3); }
+.radar.sweep::before { animation: radar-sweep 6s linear 1; }
+.radar i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #2dd4bf; }
+.radar .crew-slot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; }
+@keyframes radar-sweep { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .radar.sweep::before { animation: none; } }
 .crew-head { display: inline-flex; flex: none; }
 .crew-head:empty { display: none; }
 .title-row .crew-head { align-self: center; }

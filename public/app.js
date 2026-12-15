@@ -328,6 +328,9 @@
           if (b.color) board.projectColors[op.k] = b.color; else delete board.projectColors[op.k];
         }
         break;
+      case 'order.set':
+        board.projectOrder = b.order;
+        break;
       case 'proj.del':
         board.projects = board.projects.filter(function (p) { return p !== op.k; });
         if (board.projectColors) delete board.projectColors[op.k];
@@ -459,7 +462,7 @@
   // Time, timer, snippet-link and company-log ops are private and always stay on my own board.
   function opRepo(op) {
     var b = op.b || {}, it;
-    if (/^(time|timer|snip|co|link|seen)\./.test(op.t) || op.t === 'proj.add') return '';
+    if (/^(time|timer|snip|co|link|seen|order)\./.test(op.t) || op.t === 'proj.add') return '';
     if (op.t === 'item.add') return projRepo(b.project);
     if (op.t.indexOf('proj.') === 0) return projRepo(op.k);
     it = itemById(op.k);
@@ -916,15 +919,16 @@
     for (var i = 0; i < board.items.length; i++) if (board.items[i].id === id) return board.items[i];
     return null;
   }
-  // Projects in the user's configured order, then any leftover labels found
-  // on items (e.g. from a removed project).
+  // Projects in my own order (board.projectOrder), then any not in it, then any leftover labels
+  // found on items (e.g. from a removed project). In-house stays first.
   function projectOrder() {
-    var order = board.projects.slice();
+    var order = board.projects.slice(), po = board.projectOrder || [];
     board.items.forEach(function (it) {
       var p = it.project || '(no project)';
       if (order.indexOf(p) < 0) order.push(p);
     });
-    return order;
+    function rank(p) { var k = po.indexOf(p); return p === IN_HOUSE ? -1 : k < 0 ? 1e6 : k; }
+    return order.sort(function (a, b) { return rank(a) - rank(b); }); // stable: the rest keep their order
   }
   /* ---------- project stages ---------- */
   function stageIdx(k) {
@@ -1264,7 +1268,7 @@
         (Crew.enabled() && unitsOn && myUnit ? '<span class="crew-slot" data-unit-char>' + Crew.unitSvg(myUnit.char, 38, false) + '</span>' : '')
       : soloWho
       ? Crew.slotHTML(prioF, soloWho, Crew.bandMood(scoped.filter(function (i) { return (i.prio || 'medium') === prioF; }), soloWho), 38)
-      : Crew.slotHTML('pilot', 'pilot', 'idle', 42, false, pk) + (pk ? Crew.slotHTML('zip', 'zip', 'idle', 32, false, pk) : '');
+      : pk ? Crew.slotHTML('pilot', 'pilot', 'idle', 42, false, pk) + Crew.slotHTML('zip', 'zip', 'idle', 32, false, pk) : radarPilot();
     var sumEl = document.getElementById('ihSum');
     sumEl.hidden = !ih; sumEl.innerHTML = ih ? ihSummaryHTML() : '';
     var af = activeFiltersHTML(), afEl = document.getElementById('activeFilters');
@@ -1444,6 +1448,14 @@
   }
 
   /* ---------- sidebar ---------- */
+  // All items: pilot Hoot in a small radar disc like the app icon; the sweep turns once, on the first paint only.
+  var radarSwept = false;
+  function radarPilot() {
+    var pilot = Crew.slotHTML('pilot', 'pilot', 'idle', 28, false, null);
+    if (!pilot) return ''; // crew off
+    var cls = 'radar' + (radarSwept ? '' : ' sweep'); radarSwept = true;
+    return '<span class="' + cls + '" aria-hidden="true"><i style="left:30px;top:9px"></i><i style="left:10px;top:14px"></i><i style="left:6px;top:31px"></i>' + pilot + '</span>';
+  }
   function renderNav() {
     var open = board.items.filter(function (i) { return notDone(i) && !agentHides(i); });
     var rest = open.filter(function (i) { return i.project !== IN_HOUSE; }); // In-house has its own entry
@@ -1456,15 +1468,22 @@
     }).join('');
 
     var projs = projectOrder();
-    document.getElementById('navProjects').innerHTML = projs.length ? projs.map(function (p) {
+    var fa = reorder && !drag && document.activeElement && document.activeElement.classList.contains('nav-grip') ? document.activeElement.dataset.v : null; // keep focus on the moved row's handle
+    if (!drag) document.getElementById('navProjects').innerHTML = projs.length ? projs.map(function (p) { // not mid-drag: a re-render would drop the row being dragged
       var n = open.filter(function (i) { return (i.project || '(no project)') === p; }).length;
       var pk = projColor(p);
+      if (reorder) { // a plain row, not a button: the handle inside is the button
+        return '<div class="nav-item nav-re">' + (p === IN_HOUSE ? '<span class="nav-grip-gap" aria-hidden="true"></span>' : '<button class="nav-grip" data-v="' + esc(p) + '" aria-label="Move ' + esc(p) + '" title="Drag to move, or press the up and down arrow keys">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button>') +
+          '<span class="nav-dot" style="--c:' + pcDot(pk) + '"></span><span class="nav-name">' + esc(p) + '</span></div>';
+      }
       return '<button class="nav-item" data-nav="project" data-v="' + esc(p) + '"' + (pk ? ' style="--acc:' + pcVar(pk) + '"' : '') +
         (page === 'board' && filters.project === p ? ' aria-current="page"' : '') + '>' +
         '<span class="nav-dot" style="--c:' + pcDot(projColor(p)) + '"></span><span class="nav-name">' + esc(p) + sharedBadge(p) +
         (staged(p) && board.projects.indexOf(p) >= 0 ? '<span class="nav-stage"> · ' + stageName(projStage(p)) + '</span>' : '') +
         '</span><span class="nav-count">' + (n || '') + '</span>' + projectDot(p) + '</button>';
     }).join('') : '<p class="nav-empty">No projects yet</p>';
+    if (fa !== null) [].filter.call(document.querySelectorAll('#navProjects .nav-grip'), function (x) { return x.dataset.v === fa; }).forEach(function (x) { x.focus(); });
 
     var allBoard = page === 'board' && filters.prio === 'all' && filters.project === 'all' && filters.group === 'all';
     setCurrent(document.getElementById('navBoard'), allBoard);
@@ -1496,6 +1515,63 @@
     }
     closeMenu();
   });
+
+  // Reorder mode: the Projects rows get a drag handle (and ArrowUp/ArrowDown on it); each move is saved at once, in my own board only.
+  var reorder = false, reBtn = document.getElementById('navReorder');
+  function setReorder(on) {
+    if (on && document.getElementById('navProjHead').getAttribute('aria-expanded') !== 'true') document.getElementById('navProjHead').click();
+    reorder = on;
+    reBtn.textContent = on ? 'Done' : '\u2195'; reBtn.classList.toggle('txt', on);
+    reBtn.setAttribute('aria-label', on ? 'Finish reordering projects' : 'Reorder projects'); reBtn.title = on ? 'Finish reordering' : 'Reorder projects';
+    renderNav(); reBtn.focus();
+  }
+  reBtn.addEventListener('click', function () { setReorder(!reorder); });
+  document.getElementById('side').addEventListener('keydown', function (e) { if (e.key === 'Escape' && reorder) setReorder(false); });
+  // Move one project to place `to` among the movable ones and save it once (only if it changed).
+  function moveProject(name, to) {
+    var list = projectOrder().filter(function (p) { return p !== IN_HOUSE; }), i = list.indexOf(name);
+    if (i < 0 || to < 0 || to >= list.length || to === i) return;
+    list.splice(to, 0, list.splice(i, 1)[0]);
+    change({ t: 'order.set', m: 'PUT', u: '/api/project-order', b: { order: list }, label: 'Project order' });
+    document.getElementById('navLive').textContent = name + ' moved to position ' + (to + 1) + ' of ' + list.length;
+  }
+  var navP = document.getElementById('navProjects');
+  navP.addEventListener('keydown', function (e) {
+    var g = e.target.closest('.nav-grip'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    moveProject(g.dataset.v, projectOrder().filter(function (p) { return p !== IN_HOUSE; }).indexOf(g.dataset.v) + (e.key === 'ArrowUp' ? -1 : 1));
+  });
+  // Drag a handle with a pointer (mouse or touch): the row follows the pointer, the rows it passes shift aside; the DOM is only re-rendered on release.
+  var drag = null;
+  function dragEnd(save) {
+    var d = drag; if (!d) return;
+    drag = null;
+    document.removeEventListener('keydown', dragKey, true);
+    d.rows.forEach(function (r) { r.style.transform = ''; r.classList.remove('dragging'); });
+    if (save) moveProject(d.rows[d.from].querySelector('.nav-grip').dataset.v, d.to);
+    renderNav();
+  }
+  function dragKey(e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); dragEnd(false); } }
+  navP.addEventListener('pointerdown', function (e) {
+    var g = e.target.closest('.nav-grip'); if (!g || e.button) return;
+    var rows = [].filter.call(navP.querySelectorAll('.nav-re'), function (r) { return r.querySelector('.nav-grip'); }), row = g.closest('.nav-re'), from = rows.indexOf(row);
+    e.preventDefault(); g.setPointerCapture(e.pointerId); g.focus();
+    drag = { rows: rows, from: from, to: from, y: e.clientY, id: e.pointerId, r: rows.map(function (x) { return x.getBoundingClientRect(); }) };
+    row.classList.add('dragging');
+    document.addEventListener('keydown', dragKey, true);
+  });
+  navP.addEventListener('pointermove', function (e) {
+    var d = drag; if (!d || e.pointerId !== d.id) return;
+    var r = d.r, f = r[d.from], last = r.length - 1;
+    var dy = Math.max(r[0].top - f.top, Math.min(r[last].top - f.top, e.clientY - d.y)), mid = f.top + f.height / 2 + dy, to = 0;
+    r.forEach(function (x, k) { var m = x.top + x.height / 2; if (k !== d.from && (k > d.from ? m <= mid : m < mid)) to++; }); // <= below: the clamped drag reaches the last row's midpoint exactly
+    d.to = to;
+    d.rows.forEach(function (row, k) {
+      row.style.transform = 'translateY(' + (k === d.from ? dy : k > d.from && k <= to ? -f.height : k < d.from && k >= to ? f.height : 0) + 'px)';
+    });
+  });
+  navP.addEventListener('pointerup', function (e) { if (drag && e.pointerId === drag.id) dragEnd(true); });
+  navP.addEventListener('pointercancel', function (e) { if (drag && e.pointerId === drag.id) dragEnd(false); });
 
   // Projects and Board fold open and shut, and remember it on this device.
   function navFold(head, list, key) {
@@ -3563,6 +3639,8 @@
     }).then(function () {
       if (filters.project === old) filters.project = v;
       psName = v;
+      // A shared project's rename happens in its repo: my own order still says the old name, so it keeps its place here.
+      if (s && (board.projectOrder || []).indexOf(old) >= 0) change({ t: 'order.set', m: 'PUT', u: '/api/project-order', b: { order: board.projectOrder.map(function (p) { return p === old ? v : p; }) }, label: 'Project order' });
       toast('Renamed to ' + v + '.', true);
       loadSnippets(); // their "Used for" links were renamed too
       return reloadSharing();

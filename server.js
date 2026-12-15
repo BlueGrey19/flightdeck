@@ -24,7 +24,7 @@ if (process.env.TRIAGE_NO_DOTENV !== '1') require('./lib/env').loadEnv(path.join
 
 const {
   HttpError, SNIPPET_ID_RE, ITEM_ID_RE, SUBTASK_ID_RE, MAX_SUBTASKS, MAX_SNIPPET_LINKS, sanitizeSubtask,
-  IN_HOUSE, lastCat, TIME_ID_RE, MAX_TIME_ENTRIES, MAX_ENTRY_MINS, validDay, cleanIso, sanitizeTimeEntry, normalizeBoard, cleanPast, SHARED_REPO_RE, LOGIN_RE, isSharedMember, MAX_LOG, cleanProjectColor, STAGES, STAGE_KEYS, DEFAULT_STAGE, projectStage, effectiveStage, oneLine, sanitizeItem, sanitizeSnippet
+  IN_HOUSE, lastCat, TIME_ID_RE, MAX_TIME_ENTRIES, MAX_ENTRY_MINS, validDay, cleanIso, sanitizeTimeEntry, normalizeBoard, cleanPast, SHARED_REPO_RE, LOGIN_RE, isSharedMember, MAX_LOG, cleanProjectColor, STAGES, STAGE_KEYS, DEFAULT_STAGE, projectStage, effectiveStage, oneLine, cleanOrder, sanitizeItem, sanitizeSnippet
 } = require('./lib/model');
 const { fmtMins } = require('./public/timeutil');
 const { GitHubError, request, authorizeUrl, exchangeCode, refreshToken } = require('./lib/github');
@@ -343,6 +343,13 @@ app.post('/api/projects', h(async (req, res) => {
   res.json(board);
 }));
 
+// My own order of the Projects list in the side menu (own board only: not in SHARED_OK).
+app.put('/api/project-order', h(async (req, res) => {
+  const order = req.body && req.body.order;
+  if (!Array.isArray(order)) throw new HttpError(400, 'Order must be a list of project names.');
+  res.json(await req.store.mutateBoard(b => { b.projectOrder = cleanOrder(order); return b; }, 'Reorder projects'));
+}));
+
 // Set a project's accent colour. '' (or any unknown value) resets it to the default.
 app.patch('/api/projects/:name', h(async (req, res) => {
   const name = req.params.name;
@@ -373,6 +380,7 @@ async function renameProject(req, res, from, to) {
     if (b.projects.some(same) || (b.shared || []).some(s => same(s.name))) throw taken();
     const mv = o => { if (o && from in o) { o[to] = o[from]; delete o[from]; } };
     b.projects = b.projects.map(p => p === from ? to : p);
+    if (b.projectOrder) b.projectOrder = b.projectOrder.map(p => p === from ? to : p);
     b.items.forEach(i => { if (i.project === from) i.project = to; });
     [b.projectColors, b.projectStages, b.projectPast, b.projectDocs].forEach(mv);
     Object.values(b.coTicks || {}).forEach(mv);
