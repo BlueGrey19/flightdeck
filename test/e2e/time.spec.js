@@ -616,10 +616,10 @@ test.describe('timesheet', () => {
     ok((await page.evaluate(() => location.hash)) === '#timesheet', 'page is in the address');
     ok((await page.getAttribute('#tsHoot svg.sp', 'data-who')) === 'hoot' && (await page.getAttribute('#tsHoot svg.sp', 'data-mood')) === 'worried', 'Hoot leads the Timesheet (mid-week with nothing ticked: both bars at half, worried, not fainted; see health.spec.js)');
 
-    // 1. rounded up to 15 minutes per entry (sum of rounded entries)
-    // Build report: Mon 20+10 -> 30+15 = 45; Wed 60; Sun 95 -> 105; total 210 = 3h 30m (Sat is hidden: no time on it)
+    // 1. exact minutes added per item, day and category, then rounded once
+    // Build report: Mon 20+10 = 30; Wed 60; Sun 95 -> 105; total 195 = 3h 15m (Sat is hidden: no time on it)
     const build = await rowCells(rowOf('Build report'));
-    ok(build.slice(1).join('|') === '45m|–|1h|–|–|1h 45m|3h 30m', 'Build report row: ' + build.join('|'));
+    ok(build.slice(1).join('|') === '30m|–|1h|–|–|1h 45m|3h 15m', 'Build report row: ' + build.join('|'));
     const fix = await rowCells(rowOf('Fix login'));
     ok(fix.slice(1).join('|') === '–|45m|–|15m|–|–|1h', 'Fix login row (1 minute counts as 15): ' + fix.join('|'));
     const misc = await rowCells(rowOf('Misc admin'));
@@ -629,14 +629,14 @@ test.describe('timesheet', () => {
     ok((await rowCells(old)).slice(1).join('|') === '–|45m|–|–|–|–|45m' && /Archived/.test(await txt(old)), 'archived item: ' + (await rowCells(old)).join('|'));
     // each project: heading row, its items, then its total row
     const alpha = await rowCells(page.locator('#tsBody tr.ts-ptot', { hasText: 'Alpha' }));
-    ok(alpha.slice(1).join('|') === '45m|45m|1h|||1h 45m|4h 15m', 'Alpha subtotal: ' + alpha.join('|'));
+    ok(alpha.slice(1).join('|') === '30m|45m|1h|||1h 45m|4h', 'Alpha subtotal: ' + alpha.join('|'));
     ok((await rowCells(page.locator('#tsBody tr.ts-ptot', { hasText: 'Beta' }))).slice(-1)[0] === '1h', 'Beta subtotal');
     ok(await page.locator('#tsBody tr.ts-proj', { hasText: '(no project)' }).count() === 1, 'no-project group');
     const order = await page.$$eval('#tsBody tbody tr', trs => trs.map(t => t.className.split(' ')[0]).join(','));
     ok(/^ts-proj,(ts-item,)+ts-ptot(,ts-proj,(ts-item,)+ts-ptot)*$/.test(order), 'totals close each group: ' + order);
     // footer
     const foot = await rowCells(page.locator('#tsBody tfoot tr'));
-    ok(foot.slice(1).join('|') === '45m|1h 30m|1h|15m|30m|1h 45m|5h 45m', 'day totals and week total: ' + foot.join('|'));
+    ok(foot.slice(1).join('|') === '30m|1h 30m|1h|15m|30m|1h 45m|5h 30m', 'day totals and week total: ' + foot.join('|'));
     ok(await page.locator('#tsBody .ts-day.today').count() === 1 && (await txt(page.locator('#tsBody .ts-day.today'))) === 'Wed25', 'today is marked');
 
     // 2. exact times
@@ -652,7 +652,7 @@ test.describe('timesheet', () => {
     // 3. a cell lists its entries
     await rowOf('Build report').locator('.ts-cell').first().click();
     const pop = await txt(page.locator('#pop'));
-    ok(/Build report · Mon 23 Nov/.test(pop) && /20m/.test(pop) && /counts as 30m/.test(pop) && /10m/.test(pop) && /counts as 15m/.test(pop), 'cell popover: ' + pop);
+    ok(/Build report · Mon 23 Nov/.test(pop) && /20m/.test(pop) && /10m/.test(pop), 'cell popover: ' + pop);
     await page.keyboard.press('Escape');
     ok(await page.locator('#pop').isHidden(), 'Esc closes it');
     await rowOf('Build report').locator('.ts-open').click();
@@ -668,19 +668,19 @@ test.describe('timesheet', () => {
     await page.click('#pop [data-v="all"]');
     ok(await page.locator('#tsBody tr.ts-item').count() === 4, 'all projects again');
 
-    // 5. Copy: one line per entry, rounded, tab separated
+    // 5. Copy: one line per entry, exact hours, rounded hours on each item/day/category's last line, tab separated
     await page.click('#tsCopy');
     const clip = async () => (await page.evaluate(() => navigator.clipboard.readText())).split('\r\n').join('\n'); // Windows adds CRs
     const tsv = await clip();
     const wantTsv = [
-      '2026-11-23\tAlpha\tBuild report\tOther\t0.50\t',
-      '2026-11-23\tAlpha\tBuild report\tOther\t0.25\t',
-      '2026-11-24\tAlpha\tOld migration\tOther\t0.75\t',
-      '2026-11-24\tBeta\tFix login\tOther\t0.75\t',
-      '2026-11-25\tAlpha\tBuild report\tOther\t1.00\t',
-      '2026-11-26\tBeta\tFix login\tOther\t0.25\tCall, then "fix"',
-      '2026-11-27\t\tMisc admin\tOther\t0.50\t',
-      '2026-11-29\tAlpha\tBuild report\tOther\t1.75\tWeekend push'
+      '2026-11-23\tAlpha\tBuild report\tOther\t0.33\t\t',
+      '2026-11-23\tAlpha\tBuild report\tOther\t0.17\t\t0.50',
+      '2026-11-24\tAlpha\tOld migration\tOther\t0.67\t\t0.75',
+      '2026-11-24\tBeta\tFix login\tOther\t0.75\t\t0.75',
+      '2026-11-25\tAlpha\tBuild report\tOther\t1.00\t\t1.00',
+      '2026-11-26\tBeta\tFix login\tOther\t0.02\tCall, then "fix"\t0.25',
+      '2026-11-27\t\tMisc admin\tOther\t0.50\t\t0.50',
+      '2026-11-29\tAlpha\tBuild report\tOther\t1.58\tWeekend push\t1.75'
     ].join('\n');
     ok(tsv === wantTsv, 'copied TSV:\n' + JSON.stringify(tsv));
     ok(/Copied 8 entries/.test(await txt(page.locator('.toast'))), 'toast says how many');
@@ -688,7 +688,7 @@ test.describe('timesheet', () => {
     await page.click('#tsExact');
     await page.click('#tsCopy');
     const exact = (await clip()).split('\n');
-    ok(exact[0] === '2026-11-23\tAlpha\tBuild report\tOther\t0.33\t' && exact[5].split('\t')[4] === '0.02', 'exact copy uses the real minutes: ' + exact[0] + ' / ' + exact[5]);
+    ok(exact[0] === '2026-11-23\tAlpha\tBuild report\tOther\t0.33\t\t' && exact[5].split('\t')[4] === '0.02', 'exact copy uses the real minutes: ' + exact[0] + ' / ' + exact[5]);
     await page.click('#tsExact');
 
     // 6. CSV download: catch the file the button makes instead of downloading it. A real download in Edge leaves a
@@ -702,15 +702,15 @@ test.describe('timesheet', () => {
     ok(dl.name === 'timesheet-2026-11-23.csv', 'file name: ' + dl.name);
     const csv = dl.text;
     const wantCsv = [
-      'Date,Project,Item,Category,Hours,Minutes,Note',
-      '2026-11-23,Alpha,Build report,Other,0.50,30,',
-      '2026-11-23,Alpha,Build report,Other,0.25,15,',
-      '2026-11-24,Alpha,Old migration,Other,0.75,45,',
-      '2026-11-24,Beta,Fix login,Other,0.75,45,',
-      '2026-11-25,Alpha,Build report,Other,1.00,60,',
-      '2026-11-26,Beta,Fix login,Other,0.25,15,"Call, then ""fix"""',
-      '2026-11-27,,Misc admin,Other,0.50,30,',
-      '2026-11-29,Alpha,Build report,Other,1.75,105,Weekend\tpush'
+      'Date,Project,Item,Category,Hours,Minutes,Note,Rounded hours,Rounded minutes',
+      '2026-11-23,Alpha,Build report,Other,0.33,20,,,',
+      '2026-11-23,Alpha,Build report,Other,0.17,10,,0.50,30',
+      '2026-11-24,Alpha,Old migration,Other,0.67,40,,0.75,45',
+      '2026-11-24,Beta,Fix login,Other,0.75,45,,0.75,45',
+      '2026-11-25,Alpha,Build report,Other,1.00,60,,1.00,60',
+      '2026-11-26,Beta,Fix login,Other,0.02,1,"Call, then ""fix""",0.25,15',
+      '2026-11-27,,Misc admin,Other,0.50,30,,0.50,30',
+      '2026-11-29,Alpha,Build report,Other,1.58,95,Weekend\tpush,1.75,105'
     ].join('\r\n') + '\r\n';
     ok(csv === wantCsv, 'CSV:\n' + JSON.stringify(csv));
 

@@ -5341,7 +5341,7 @@
    * ========================================================== */
   var tsWeek = TU.weekStart(new Date());   // Monday of the week shown
   var tsProject = 'all';
-  var tsExact = pref('tb-ts-exact', '') === '1';   // false: each entry rounded up to 15 minutes
+  var tsExact = pref('tb-ts-exact', '') === '1';   // false: each item's day and category rounded to 15 minutes
   var tsBodyEl = document.getElementById('tsBody');
   var tsProjSel = document.getElementById('tsProj');
   var tsCopyBtn = document.getElementById('tsCopy');
@@ -5359,7 +5359,6 @@
   tsMoreBtn.innerHTML = ICON.dots;
   tsCopyBtn.setAttribute('aria-label', 'Copy'); tsCsvBtn.setAttribute('aria-label', 'Download CSV'); // (the ⋯ button is the only icon-only one on a phone)
 
-  function tsVal(mins) { return tsExact ? mins : TU.roundUp15(mins); }
   function tsNoProj(p) { return p === '(no project)' ? '' : p; }
 
   // Board items, then archived ones that aren't on the board (mid-move copies).
@@ -5386,11 +5385,16 @@
       (x.it.time || []).forEach(function (e) {
         var di = days.indexOf(e.day); if (di < 0) return;
         if (!row) row = { it: x.it, archived: x.archived, project: proj, cells: [0, 0, 0, 0, 0, 0, 0], ents: [[], [], [], [], [], [], []], total: 0 };
-        var v = tsVal(e.mins);
-        row.cells[di] += v; row.total += v; row.ents[di].push(e);
-        entries.push({ day: e.day, project: proj, title: x.it.title || '', cat: TU.catOf(e), exact: e.mins, mins: v, note: e.note || '', start: e.start || '' });
+        row.ents[di].push(e);
+        entries.push({ day: e.day, id: x.it.id, project: proj, title: x.it.title || '', cat: TU.catOf(e), mins: e.mins, rounded: 0, note: e.note || '', start: e.start || '' });
       });
-      if (row) rows.push(row);
+      if (row) {
+        row.ents.forEach(function (es, k) {
+          row.cells[k] = tsExact ? es.reduce(function (n, e) { return n + e.mins; }, 0) : TU.dayRound(es);
+          row.total += row.cells[k];
+        });
+        rows.push(row);
+      }
     });
     var order = projectOrder();
     function rank(n) { var k = order.indexOf(n); return k < 0 ? 1e6 : k; }
@@ -5400,14 +5404,18 @@
     entries.sort(function (a, b) {
       return a.day.localeCompare(b.day) || a.project.localeCompare(b.project) || a.title.localeCompare(b.title) || a.start.localeCompare(b.start);
     });
+    // rounded: the item's day-and-category total, rounded once, on that group's last entry (the others get 0)
+    var sums = {}, last = {};
+    entries.forEach(function (e, n) { var k = e.day + '\n' + e.id + '\n' + e.cat; sums[k] = (sums[k] || 0) + e.mins; last[k] = n; });
+    Object.keys(last).forEach(function (k) { entries[last[k]].rounded = TU.roundQ(sums[k]); });
     var groups = [];
     rows.forEach(function (r) {
       var g = groups[groups.length - 1];
-      // g.r: the day totals rounded to 15 minutes whatever the Exact toggle says (what a company-system tick stores)
-      if (!g || g.project !== r.project) { g = { project: r.project, rows: [], cells: [0, 0, 0, 0, 0, 0, 0], r: [0, 0, 0, 0, 0, 0, 0], total: 0 }; groups.push(g); }
+      // g.r: the day totals rounded as Sprints bills whatever the Exact toggle says (what a company-system tick stores); g.old: the old per-entry rounding
+      if (!g || g.project !== r.project) { g = { project: r.project, rows: [], cells: [0, 0, 0, 0, 0, 0, 0], r: [0, 0, 0, 0, 0, 0, 0], old: [0, 0, 0, 0, 0, 0, 0], total: 0 }; groups.push(g); }
       g.rows.push(r);
       r.cells.forEach(function (v, k) { g.cells[k] += v; });
-      r.ents.forEach(function (es, k) { es.forEach(function (e) { g.r[k] += TU.roundUp15(e.mins); }); });
+      r.ents.forEach(function (es, k) { g.r[k] += TU.dayRound(es); es.forEach(function (e) { g.old[k] += TU.roundUp15(e.mins); }); });
       g.total += r.total;
     });
     var dayTotals = [0, 0, 0, 0, 0, 0, 0], week = 0;
@@ -5445,7 +5453,13 @@
   // The board's minutes per day, counted like the Timesheet's day totals (archive too, In-house included).
   function tsBoardMins() {
     var m = {};
-    tsItems().forEach(function (x) { (x.it.time || []).forEach(function (e) { m[e.day] = (m[e.day] || 0) + tsVal(e.mins); }); });
+    tsItems().forEach(function (x) {
+      var byDay = {};
+      (x.it.time || []).forEach(function (e) { (byDay[e.day] = byDay[e.day] || []).push(e); });
+      Object.keys(byDay).forEach(function (day) {
+        m[day] = (m[day] || 0) + (tsExact ? byDay[day].reduce(function (n, e) { return n + e.mins; }, 0) : TU.dayRound(byDay[day]));
+      });
+    });
     return m;
   }
   // True when the bar has dropped since it was last shown here (remembered per browser).
@@ -5477,17 +5491,18 @@
   // Ticking stores the day's rounded total; a stale tick (the total moved since) re-ticks with the new one.
   tsBodyEl.addEventListener('change', function (e) {
     var inp = e.target.closest('.ts-tick-in'); if (!inp) return;
-    var day = inp.dataset.day, project = inp.dataset.project, cur = 0;
+    var day = inp.dataset.day, project = inp.dataset.project, cur = 0, old = 0;
     var d = tsData(), di = d.days.indexOf(day);
     d.groups.forEach(function (g) { if (g.project === project) cur = g.r[di]; });
+    d.groups.forEach(function (g) { if (g.project === project) old = g.old[di]; });
     var stored = ((board.coTicks || {})[day] || {})[project] || 0;
-    coTick(day, project, cur && (inp.checked || (stored && stored !== cur)) ? cur : 0);
+    coTick(day, project, cur && (inp.checked || (stored && stored !== cur && stored !== old)) ? cur : 0);
   });
 
   // The company-system tick for a project on a day (table and phone list share it).
   function tsTickHTML(g, di, day) {
     var cur = g.r[di], t = ((board.coTicks || {})[day] || {})[g.project] || 0;
-    var stale = t && t !== cur; // a tick whose day now shows another total (even 0) stays, flagged
+    var stale = t && t !== cur && t !== g.old[di]; // a tick whose day now shows another total (even 0) stays, flagged
     return cur || t ? '<label class="ts-tick' + (stale ? ' stale' : '') + '"' + (stale ? ' title="Logged ' + TU.fmtMins(t) + ', now ' + (cur ? TU.fmtMins(cur) : '0m') + ' — tick again to update"' : '') +
       '><input type="checkbox" class="ts-tick-in" data-day="' + day + '" data-project="' + esc(g.project) + '"' + (t ? ' checked' : '') +
       ' aria-label="' + esc(g.project) + ' ' + TU.dowFull(day) + ' logged in company system"><span aria-hidden="true">Logged</span></label>' : '';
@@ -5530,7 +5545,7 @@
   function tsPhListHTML(d, today, sel) {
     var wk = sel === 7, day = d.days[sel], any = false;
     var h = '<div class="tsp-list"><p class="tsp-head"><b>' + (wk ? 'Whole week' : (day === today ? 'Today · ' : '') + TU.dayLabel(day)) + '</b><span>' +
-      (tsExact ? 'Exact times' : 'Rounded up to 15 min') + '</span></p>';
+      (tsExact ? 'Exact times' : 'Rounded to 15 min') + '</span></p>';
     d.groups.forEach(function (g) {
       var gt = wk ? g.total : g.cells[sel]; if (!gt) return;
       any = true;
@@ -5545,9 +5560,8 @@
         r.ents.forEach(function (es, di) {
           if (!wk && di !== sel) return;
           es.slice().sort(function (a, b) { return String(a.start || '').localeCompare(String(b.start || '')); }).forEach(function (en) {
-            var shown = tsVal(en.mins);
             h += '<div class="tsp-ent"><span class="tsp-ed">' + TU.dowShort(d.days[di]) + ' ' + (+d.days[di].slice(8)) + '</span><b>' + TU.fmtMins(en.mins) + '</b><span class="tsp-ec">' + esc(TU.catOf(en)) +
-              (en.note ? ' · ' + esc(en.note) : '') + (shown !== en.mins ? ' <i>counts as ' + TU.fmtMins(shown) + '</i>' : '') + '</span></div>';
+              (en.note ? ' · ' + esc(en.note) : '') + '</span></div>';
           });
         });
         h += '<button type="button" class="tsp-open" data-id="' + esc(r.it.id) + '" data-arch="' + (r.archived ? '1' : '') + '">Open item</button></div></div>';
@@ -5583,7 +5597,7 @@
       tsBodyEl.innerHTML = Crew.bubble('hoot', 'sleep', 52, 'Nothing logged this week.<br>Start a timer on a card, or add time from an item’s popup.');
       return;
     }
-    var h = '<p class="ts-note">' + (tsExact ? 'Exact times, as logged.' : 'Each entry is rounded up to the next 15 minutes.') +
+    var h = '<p class="ts-note">' + (tsExact ? 'Exact times, as logged.' : 'Each item\u2019s time per day and category is rounded to 15 minutes.') +
       ' Click a time to see its entries.</p>';
     h += '<div class="ts-scroll" tabindex="0" role="region" aria-label="Timesheet, ' + esc(document.getElementById('tsRange').textContent) + '"><table class="ts-table"><thead><tr><th scope="col" class="ts-name">Item</th>';
     d.cols.forEach(function (di) {
@@ -5697,9 +5711,7 @@
       if (!row) return;
       var di = +cell.dataset.di, html = '<p class="pop-label">' + esc(shortTitle(row.it.title)) + ' · ' + TU.dayLabel(d.days[di]) + '</p>';
       row.ents[di].slice().sort(function (a, b) { return String(a.start || '').localeCompare(String(b.start || '')); }).forEach(function (en) {
-        var shown = tsVal(en.mins);
         html += '<div class="ts-ent"><b>' + TU.fmtMins(en.mins) + '</b><span class="ts-ent-c">' + esc(TU.catOf(en)) + '</span>' +
-          (shown !== en.mins ? '<span class="ts-ent-r">counts as ' + TU.fmtMins(shown) + '</span>' : '') +
           (en.note ? '<span class="ts-ent-n">' + esc(en.note) + '</span>' : '') + '</div>';
       });
       openPop(cell, html, function () {});
@@ -5723,20 +5735,20 @@
     v = String(v == null ? '' : v);
     return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
-  // One line per entry: Date, Project, Item, Category, Hours, Note (tabs, so it pastes into cells).
+  // One line per entry: Date, Project, Item, Category, Hours (exact), Note, Rounded hours (on an item, day and category's last entry; tabs, so it pastes into cells).
   tsCopyBtn.addEventListener('click', function () {
     var list = tsData().entries; if (!list.length) return;
     var text = list.map(function (e) {
-      return [e.day, tsNoProj(e.project), e.title, e.cat, tsHours(e.mins), e.note].map(tsClean).join('\t');
+      return [e.day, tsNoProj(e.project), e.title, e.cat, tsHours(e.mins), e.note, e.rounded ? tsHours(e.rounded) : ''].map(tsClean).join('\t');
     }).join('\n');
     copyText(text).then(function () { Crew.react('hoot', 'cheer'); Crew.refresh(); toast('Copied ' + plural(list.length, 'entry', 'entries'), true); },
       function () { toast('Could not copy. Try Download CSV instead.'); });
   });
   tsCsvBtn.addEventListener('click', function () {
     var list = tsData().entries; if (!list.length) return;
-    var lines = [['Date', 'Project', 'Item', 'Category', 'Hours', 'Minutes', 'Note'].join(',')];
+    var lines = [['Date', 'Project', 'Item', 'Category', 'Hours', 'Minutes', 'Note', 'Rounded hours', 'Rounded minutes'].join(',')];
     list.forEach(function (e) {
-      lines.push([e.day, tsNoProj(e.project), e.title, e.cat, tsHours(e.mins), e.mins, e.note].map(csvField).join(','));
+      lines.push([e.day, tsNoProj(e.project), e.title, e.cat, tsHours(e.mins), e.mins, e.note, e.rounded ? tsHours(e.rounded) : '', e.rounded || ''].map(csvField).join(','));
     });
     var blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
     var url = URL.createObjectURL(blob), a = document.createElement('a');

@@ -33,6 +33,17 @@ test('roundUp15', () => {
   assert.deepEqual([1, 14, 15, 16, 29, 30, 31, 45, 46, 60, 61, 1440].map(TU.roundUp15), [15, 15, 15, 30, 30, 30, 45, 45, 60, 60, 75, 1440]);
 });
 
+test('roundQ: up to a quarter hour, but 1-2 minutes past a quarter fall back', () => {
+  assert.deepEqual([0, -5, 1, 14, 15, 16, 17, 31, 32, 33, 35, 46, 47, 62, 63].map(TU.roundQ), [0, 0, 15, 15, 15, 15, 15, 30, 30, 45, 45, 45, 45, 60, 75]);
+});
+
+test('dayRound: exact minutes are added per category, then each sum is rounded once', () => {
+  assert.equal(TU.dayRound([]), 0);
+  assert.equal(TU.dayRound([{ mins: 20, cat: 'Build' }, { mins: 20, cat: 'Build' }]), 45);
+  assert.equal(TU.dayRound([{ mins: 20, cat: 'Build' }, { mins: 20, cat: 'Testing & Troubleshooting' }]), 60);
+  assert.equal(TU.dayRound([{ mins: 20 }, { mins: 20, cat: 'Other' }, { mins: 5, cat: 'Nonsense' }]), 45);
+});
+
 test('localDay and weekStart (Monday to Sunday, local time)', () => {
   // 2026-11-23 is a Monday
   assert.equal(TU.localDay(new Date(2026, 10, 24, 23, 59)), '2026-11-24');
@@ -124,16 +135,16 @@ const M = '2026-12-07'; // a Monday
 const T = (day, mins) => ({ day, mins });
 const mk = (project, ...time) => ({ project, time });
 
-test('missingLog: unticked time is missing, per day and project, rounded up to 15 minutes', () => {
+test('missingLog: unticked time is missing, per day and project, rounded once per item, day and category', () => {
   const r = TU.missingLog(M, [
-    mk('Acme', T('2026-12-07', 20), T('2026-12-07', 10), T('2026-12-09', 60)), // Mon 30 + 15 (each entry rounds), Wed 60
+    mk('Acme', T('2026-12-07', 20), T('2026-12-07', 10), T('2026-12-09', 60)), // Mon 20+10 = 30 (one item, one category), Wed 60
     mk('Northwind', T('2026-12-07', 90)), mk('', T('2026-12-09', 5))
   ], {});
   assert.deepEqual(r.days, [
-    { day: '2026-12-07', projects: ['Acme', 'Northwind'], mins: 45 + 90, changed: [] },
+    { day: '2026-12-07', projects: ['Acme', 'Northwind'], mins: 30 + 90, changed: [] },
     { day: '2026-12-09', projects: ['(no project)', 'Acme'], mins: 15 + 60, changed: [] }
   ]);
-  assert.equal(r.total, 135 + 75);
+  assert.equal(r.total, 120 + 75);
 });
 
 test('missingLog: a matching tick clears that project and day; a stale tick is missing again and flagged', () => {
@@ -141,6 +152,13 @@ test('missingLog: a matching tick clears that project and day; a stale tick is m
   const r = TU.missingLog(M, items, { '2026-12-07': { Acme: 60, Kestrel: 15 }, '2026-12-08': { Acme: 60 } });
   assert.deepEqual(r.days, [{ day: '2026-12-07', projects: ['Kestrel'], mins: 30, changed: ['Kestrel'] }]);
   assert.equal(r.total, 30);
+});
+
+test('missingLog: a tick equal to the old per-entry rounded total counts as done', () => {
+  const items = [mk('Acme', T('2026-12-07', 20), T('2026-12-07', 10))]; // new 30, old 30 + 15 = 45
+  assert.deepEqual(TU.missingLog(M, items, { '2026-12-07': { Acme: 45 } }), { days: [], total: 0 });
+  assert.deepEqual(TU.missingLog(M, items, { '2026-12-07': { Acme: 30 } }), { days: [], total: 0 });
+  assert.equal(TU.missingLog(M, items, { '2026-12-07': { Acme: 60 } }).days[0].changed[0], 'Acme');
 });
 
 test('missingLog: fully ticked, or no time, is nothing', () => {
