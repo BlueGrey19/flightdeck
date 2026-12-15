@@ -335,6 +335,7 @@
         board.projects = board.projects.filter(function (p) { return p !== op.k; });
         if (board.projectColors) delete board.projectColors[op.k];
         if (board.projectStages) delete board.projectStages[op.k];
+        if (board.projectSprints) delete board.projectSprints[op.k];
         break;
       case 'arch.add':
         moveToArchive(op.snap, b.ids, null, scope);
@@ -403,6 +404,7 @@
         board.projects = board.projects.filter(function (p) { return p !== closing; });
         if (board.projectColors) delete board.projectColors[closing];
         if (board.projectStages) delete board.projectStages[closing];
+        if (board.projectSprints) delete board.projectSprints[closing];
       }
     }
     if (archive && scope !== 'board') {
@@ -3148,7 +3150,13 @@
     document.getElementById('mAgFld').hidden = !on;
     if (!on) document.getElementById('mAg').checked = false;
   }
-  document.getElementById('mProj').addEventListener('change', function () { setStageField(this.value, ''); setCatField(this.value); setAgField(this.value); });
+  // "Sprints item ID": Admins, editing an own item.
+  function setSprintsField(it, project) {
+    var on = myRole === 'admin' && !!it && !it._src;
+    document.getElementById('mSprintsFld').hidden = !on;
+    document.getElementById('mSprints').value = on ? it.sprintsId || '' : '';
+  }
+  document.getElementById('mProj').addEventListener('change', function () { setStageField(this.value, ''); setCatField(this.value); setAgField(this.value); setSprintsField(editingId && itemById(editingId), this.value); });
   function openAdd(prio) {
     editingId = null;
     document.getElementById('mTitle').textContent = 'New item';
@@ -3170,6 +3178,7 @@
     setCatField(sel.value);
     document.getElementById('mAg').checked = false;
     setAgField(sel.value);
+    setSprintsField(null, sel.value);
     syncSelects();
     modalBg.classList.add('open');
     setTimeout(function () { document.getElementById('mTitleIn').focus(); }, 30);
@@ -3190,6 +3199,7 @@
     setStageField(it.project, itemStage(it));
     setCatField(it.project || '');
     setAgField(it.project);
+    setSprintsField(it, it.project);
     syncSelects();
     modalBg.classList.add('open');
     setTimeout(function () { document.getElementById('mTitleIn').focus(); }, 30);
@@ -3212,6 +3222,10 @@
       stage: ''
     };
     if (payload.project === IN_HOUSE) payload.cat = document.getElementById('mCat').value;
+    if (!document.getElementById('mSprintsFld').hidden) {
+      payload.sprintsId = document.getElementById('mSprints').value.trim();
+      if (payload.sprintsId && !/^\d{6,25}$/.test(payload.sprintsId)) { mErr.textContent = 'The Sprints ID must be 6 to 25 digits.'; document.getElementById('mSprints').focus(); return; }
+    }
     var forAgents = !document.getElementById('mAgFld').hidden && document.getElementById('mAg').checked;
     if (forAgents) payload.forAgents = true;
     if (staged(payload.project)) {
@@ -3587,8 +3601,11 @@
     if (board.projects.indexOf(name) < 0 && !s) return closeSettings(); // closed, removed or left
     var k = projColor(name), h = '';
     document.getElementById('psTitle').textContent = 'Project settings: ' + name;
+    var sid = (board.projectSprints || {})[name] || '';
+    var sprintsRow = myRole === 'admin' && !s && name !== IN_HOUSE ? '<div class="ps-name" style="margin-top:8px"><div class="fld"><input id="psSprintsIn" placeholder="Zoho Sprints Project ID" aria-label="Zoho Sprints Project ID" inputmode="numeric" maxlength="25" autocomplete="off" value="' + esc(sid) + '"' + (sid ? ' disabled' : '') + '></div>' +
+      (sid ? '<button type="button" class="te-ed" id="psSprintsEdit" aria-label="Edit Zoho Sprints Project ID" title="Edit">' + ICON.pencil + '</button>' : '') + '</div><p class="merr" id="psSprintsErr" role="alert"></p>' : '';
     var nameCard = name !== IN_HOUSE && (!s || canShare()) ? '<div class="acct-unit"><h3>Name</h3><div class="ps-name"><div class="fld"><label class="sr-only" for="psNameIn">Project name</label><input id="psNameIn" maxlength="80" value="' + esc(name) + '"></div>' +
-      '<button class="btn sm" id="psNameSave">Rename</button></div><p class="psub" id="psNameOff" hidden>Renaming needs a connection. Try again once you’re back online.</p><p class="merr" id="psNameErr" role="alert"></p></div>' : '';
+      '<button class="btn sm" id="psNameSave">Rename</button></div>' + sprintsRow + '<p class="psub" id="psNameOff" hidden>Renaming needs a connection. Try again once you’re back online.</p><p class="merr" id="psNameErr" role="alert"></p></div>' : '';
     h += '<div class="ps-pair">' + nameCard + '<div class="acct-unit"><h3>Colour</h3><div class="ps-row"><button class="swatch-btn" data-color-for="' + esc(name) + '" aria-haspopup="menu" aria-expanded="false" ' +
       'aria-label="Colour for ' + esc(name) + ': ' + colorName(k) + '" title="Colour: ' + colorName(k) + '"><span class="sw" style="--c:' + pcDot(k) + '"></span></button></div></div></div>';
     var shareBtn = '<div class="acct-btns"><button class="btn sm" id="psShare">' + 'Share…' + '</button></div>';
@@ -3661,6 +3678,20 @@
       return reloadSharing();
     }, function (e) { err.textContent = sharingErr(e); });
   }
+  // Enter or leaving the field saves; Escape puts the saved ID back.
+  function saveSprints() {
+    var inp = document.getElementById('psSprintsIn'), err = document.getElementById('psSprintsErr'), v = inp.value.trim();
+    var saved = (board.projectSprints || {})[psName] || '';
+    if (inp.disabled) return;
+    var pe = document.getElementById('psSprintsEdit');
+    if (v === saved) { if (pe) { inp.disabled = true; pe.hidden = false; } return; } // unchanged: lock it again
+    if (v && !/^\d{6,25}$/.test(v)) { err.textContent = 'The Sprints ID must be 6 to 25 digits.'; inp.focus(); return; }
+    err.textContent = '';
+    api('POST', '/api/projects/' + encodeURIComponent(psName) + '/sprints', { sprints: v }).then(function () {
+      toast(v ? 'Saved the Sprints project ID.' : 'Removed the Sprints project ID.', true);
+      return reloadSharing();
+    }, function (e) { err.textContent = sharingErr(e); });
+  }
   function openSettings(name) { psName = name; renderSettings(); psBg.classList.add('open'); closeMenu(); }
   function closeSettings() { psBg.classList.remove('open'); }
   document.getElementById('psDone').addEventListener('click', closeSettings);
@@ -3674,9 +3705,15 @@
     else if (b.id === 'psClose') closeProject(psName);
     else if (b.id === 'psRemove') removeProject(psName);
     else if (b.id === 'psPastSave') savePast();
+    else if (b.id === 'psSprintsEdit') { var si = document.getElementById('psSprintsIn'); si.disabled = false; si.focus(); b.hidden = true; }
     else if (b.id === 'psNameSave') saveName();
   });
-  psBody.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'psNameIn') { e.preventDefault(); saveName(); } });
+  psBody.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.id === 'psNameIn') { e.preventDefault(); saveName(); }
+    else if (e.key === 'Enter' && e.target.id === 'psSprintsIn') { e.preventDefault(); saveSprints(); }
+    else if (e.key === 'Escape' && e.target.id === 'psSprintsIn') { e.stopPropagation(); e.target.value = (board.projectSprints || {})[psName] || ''; renderSettings(); }
+  });
+  psBody.addEventListener('focusout', function (e) { if (e.target.id === 'psSprintsIn') saveSprints(); });
 
   function removeProject(name) {
     var n = board.items.filter(function (i) { return i.project === name; }).length;

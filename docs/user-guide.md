@@ -258,6 +258,7 @@ When units are set up, everyone picks a role once, the first time they sign in:
 - **Admin:** set by the person running the server (`ADMIN_USERS`), never picked. Admins
   can do everything an SE can, and in **Your profile** the **People** row opens a window where they
   can search by username or unit and switch anyone between SE and Agent.
+  Admins can also add a **Sprints project ID** in a project's **Settings** and a **Sprints item ID** when editing an item. They are used to log timesheet time to Zoho Sprints.
 
 In **Your profile**, the unit card has one row of buttons: **Rename** and **Change character** (SEs and Admins) on the left, and the red **Leave unit** on the right.
 

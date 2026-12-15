@@ -24,7 +24,7 @@ if (process.env.TRIAGE_NO_DOTENV !== '1') require('./lib/env').loadEnv(path.join
 
 const {
   HttpError, SNIPPET_ID_RE, ITEM_ID_RE, SUBTASK_ID_RE, MAX_SUBTASKS, MAX_SNIPPET_LINKS, sanitizeSubtask,
-  IN_HOUSE, lastCat, TIME_ID_RE, MAX_TIME_ENTRIES, MAX_ENTRY_MINS, validDay, cleanIso, sanitizeTimeEntry, normalizeBoard, cleanPast, SHARED_REPO_RE, LOGIN_RE, isSharedMember, MAX_LOG, cleanProjectColor, STAGES, STAGE_KEYS, DEFAULT_STAGE, projectStage, effectiveStage, oneLine, cleanOrder, sanitizeItem, sanitizeSnippet
+  IN_HOUSE, lastCat, TIME_ID_RE, MAX_TIME_ENTRIES, MAX_ENTRY_MINS, validDay, cleanIso, sanitizeTimeEntry, normalizeBoard, cleanPast, cleanSprintsId, SHARED_REPO_RE, LOGIN_RE, isSharedMember, MAX_LOG, cleanProjectColor, STAGES, STAGE_KEYS, DEFAULT_STAGE, projectStage, effectiveStage, oneLine, cleanOrder, sanitizeItem, sanitizeSnippet
 } = require('./lib/model');
 const { fmtMins } = require('./public/timeutil');
 const { GitHubError, request, authorizeUrl, exchangeCode, refreshToken } = require('./lib/github');
@@ -382,7 +382,7 @@ async function renameProject(req, res, from, to) {
     b.projects = b.projects.map(p => p === from ? to : p);
     if (b.projectOrder) b.projectOrder = b.projectOrder.map(p => p === from ? to : p);
     b.items.forEach(i => { if (i.project === from) i.project = to; });
-    [b.projectColors, b.projectStages, b.projectPast, b.projectDocs].forEach(mv);
+    [b.projectColors, b.projectStages, b.projectPast, b.projectDocs, b.projectSprints].forEach(mv);
     Object.values(b.coTicks || {}).forEach(mv);
     return b;
   }, 'Rename project: ' + from + ' to ' + to);
@@ -427,6 +427,7 @@ app.delete('/api/projects/:name', h(async (req, res) => {
     b.projects = b.projects.filter(p => p !== name);
     delete b.projectColors[name];
     delete b.projectStages[name];
+    dropSprints(b, name);
     dropPast(b, name);
     gone = ((b.projectDocs || {})[name] || []).filter(d => d.kind === 'file');
     dropDocs(b, name);
@@ -435,6 +436,12 @@ app.delete('/api/projects/:name', h(async (req, res) => {
   await Promise.all(gone.map(d => req.store.deleteFile(docs.docPath(d), 'Remove project: ' + name).catch(() => {}))); // a stray file is harmless
   res.json(board);
 }));
+
+function dropSprints(b, name) {
+  if (!b.projectSprints) return;
+  delete b.projectSprints[name];
+  if (!Object.keys(b.projectSprints).length) delete b.projectSprints;
+}
 
 // Take a project's hours-before-Flightdeck off a board (and the empty map).
 function dropPast(b, name) {
@@ -463,6 +470,22 @@ app.post('/api/projects/:name/past', h(async (req, res) => {
     else dropPast(b, name);
     return b;
   }, 'Hours before Flightdeck: ' + name);
+  res.json(board);
+}));
+
+// The Zoho Sprints project ID: { sprints } ('' clears). Admin only, own projects only.
+app.post('/api/projects/:name/sprints', h(async (req, res) => {
+  const name = req.params.name, v = req.body && req.body.sprints;
+  notInHouse(name);
+  if (req.sharedRepo) throw new HttpError(400, 'Sprints IDs aren’t used on shared projects.');
+  needAdmin((await sharing(req, res)).me, 'set a Sprints ID');
+  if (typeof v !== 'string' || (v.trim() && !cleanSprintsId(v))) throw new HttpError(400, 'The Sprints ID must be 6 to 25 digits.');
+  const board = await req.store.mutateBoard(b => {
+    if (!b.projects.includes(name)) throw new HttpError(404, 'That project no longer exists.');
+    if (cleanSprintsId(v)) (b.projectSprints || (b.projectSprints = {}))[name] = cleanSprintsId(v);
+    else dropSprints(b, name);
+    return b;
+  }, 'Sprints ID: ' + name);
   res.json(board);
 }));
 
@@ -570,8 +593,16 @@ async function agentStamp(req, res, ask) {
   return role === 'agent' || (ask === true && role) ? me : '';
 }
 
+// The Zoho Sprints item ID: Admins only, and not on shared projects.
+async function sprintsGuard(req, res, bodies) {
+  if (!bodies.some(x => x && typeof x === 'object' && 'sprintsId' in x)) return;
+  needAdmin((await sharing(req, res)).me, 'set a Sprints ID');
+  if (req.sharedRepo) throw new HttpError(400, 'Sprints IDs aren’t used on shared projects.');
+}
+
 app.post('/api/items', h(async (req, res) => {
   const body = req.body || {};
+  await sprintsGuard(req, res, [body]);
   if (!oneLine(body.title, 200)) throw new HttpError(400, 'Title required.');
   const item = sanitizeItem(body, null);
   const ag = await agentStamp(req, res, body.forAgents);
@@ -594,6 +625,7 @@ app.post('/api/items', h(async (req, res) => {
 app.post('/api/items/batch', h(async (req, res) => {
   const list = req.body && req.body.items;
   if (!Array.isArray(list) || !list.length || list.length > 100) throw new HttpError(400, 'Add between 1 and 100 items.');
+  await sprintsGuard(req, res, list);
   const items = list.map(raw => {
     const it = sanitizeItem(raw && typeof raw === 'object' ? raw : {}, null);
     if (!it.title || !raw || raw.id !== it.id) throw new HttpError(400, 'Every item needs a title and an id.');
@@ -620,6 +652,7 @@ app.post('/api/items/batch', h(async (req, res) => {
 }));
 
 app.patch('/api/items/:id', h(async (req, res) => {
+  await sprintsGuard(req, res, [req.body]);
   const item = await req.store.mutateBoard(b => {
     const idx = b.items.findIndex(i => i.id === req.params.id);
     if (idx < 0) throw new HttpError(404, 'Item not found.');
@@ -1032,6 +1065,7 @@ async function archiveItems(store, items, message, closing, boardExtra) {
       b.projects = b.projects.filter(p => p !== closing.name);
       delete b.projectColors[closing.name];
       delete b.projectStages[closing.name];
+      dropSprints(b, closing.name);
       dropPast(b, closing.name);
       dropDocs(b, closing.name); // the files stay where they are, for a reopen
     }
