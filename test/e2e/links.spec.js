@@ -19,7 +19,7 @@ test('links', async ({ browser, app }, testInfo) => {
   const page = await ctx.newPage();
   page.on('pageerror', e => ok(false, 'page error: ' + e.message));
   page.on('dialog', d => d.accept());
-  const st = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(300));
+  const st = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(300));
   const api = (m, u, b) => page.evaluate(([m, u, b]) => fetch(u, { method: m, headers: { 'X-Triage': '1', 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
     .then(async r => ({ s: r.status, j: await r.json().catch(() => null) })), [m, u, b]);
   const setSel = (id, v) => page.evaluate(([id, v]) => { const s = document.getElementById(id); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]);
@@ -37,7 +37,7 @@ test('links', async ({ browser, app }, testInfo) => {
   const goSnippets = async () => { await page.click('#navSnips'); await page.waitForSelector('#snips .sitem'); await wait(100); };
   const goBoard = async () => { await page.click('#navBoard'); await wait(100); };
   const selectSnip = async id => { await page.click('#snips .sitem[data-sid="' + id + '"]'); await wait(150); };
-  const reloadApp = async () => { await page.goto(BASE, { waitUntil: 'domcontentloaded' }); await page.reload(); await page.waitForSelector('#board .card'); await wait(300); };
+  const reloadApp = async () => { await page.evaluate(() => localStorage.removeItem('tb-last-view')); await page.goto(BASE, { waitUntil: 'domcontentloaded' }); await page.reload(); await page.waitForSelector('#board .card'); await wait(300); };
 
   /* ---------- setup: old board, old snippet file, snippets via the API ---------- */
   const oldBoard = {
@@ -459,7 +459,7 @@ test('links', async ({ browser, app }, testInfo) => {
   await pp.click('#snips .sitem');
   await wait(200);
   ok(await pp.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: snippet detail does not scroll the page');
-  await pp.goto(BASE);
+  await pp.evaluate(() => localStorage.removeItem('tb-last-view')); await pp.goto(BASE);
   await pp.waitForSelector('#board .card');
   await pp.click('.card[data-id="' + A2 + '"] [data-act="more"]');
   await pp.click('#pop [data-a="open"]');
@@ -486,7 +486,7 @@ test('links', async ({ browser, app }, testInfo) => {
   await wait(200);
   ok((await lkTitles()).includes('Extra one'), 'offline: link shows immediately');
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'pending', null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'pending', null, { timeout: 10000 });
   ok(same((item(A2).snippets || []), before), 'offline: nothing saved to disk yet');
   await closePopup();
   ok((await page.locator('.card[data-id="' + A2 + '"] .links').textContent()).trim() === String(before.length + 1), 'offline: card count updated');
@@ -495,7 +495,7 @@ test('links', async ({ browser, app }, testInfo) => {
   await wait(400);
   ok((await page.locator('.card[data-id="' + A2 + '"] .links').textContent()).trim() === String(before.length + 1), 'offline: link survives a reload');
   await page.unroute('**/api/**');
-  await page.click('#boardView [data-sync]');
+  await page.click('#side [data-sync]');
   await st();
   ok(item(A2).snippets.includes('extra-one'), 'back online: saved to disk');
   await wait(300);

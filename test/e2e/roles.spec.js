@@ -176,6 +176,7 @@ test.describe('roles: Admin', () => {
     seedUnits(app, [unit(['me', 'matt', 'sam'])], { matt: 'agent', sam: 'se' });
     const page = await open(browser, app, ok);
     await page.click('#who');
+    await page.click('#acPeopleOpen');
     await page.locator('#acPeople').waitFor();
     ok(await page.locator('.role-badge', { hasText: 'Admin' }).count() >= 1, 'I am shown as Admin');
     const row = l => page.locator('#acPeople li', { hasText: '@' + l });
@@ -185,6 +186,10 @@ test.describe('roles: Admin', () => {
     await row('matt').locator('[data-r="se"]').click();
     await wait(ok, () => peopleOf(app).matt === 'se', 'role saved on disk');
     await row('matt').locator('[data-r="se"][aria-pressed="true"]').waitFor();
+    await page.fill('#pplQ', 'code red');
+    ok(await page.locator('#acPeople li:visible').count() === 3, 'search matches the unit name');
+    await page.fill('#pplQ', 'sam');
+    ok(await page.locator('#acPeople li:visible').count() === 1, 'search matches a username');
     done();
   });
 });

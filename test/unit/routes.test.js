@@ -378,3 +378,29 @@ test('a project with no stage entry is at Implementation; a new project starts i
   await api('POST', '/api/projects', { name: 'fresh' });
   assert.equal(B().projectStages.Fresh, 'golive');
 });
+
+test('Sprints IDs: Admins set them; a rename moves the project one and a delete drops it', async () => {
+  useStore({ projects: ['Acme'], items: [{ id: 'i-aaa-1111', title: 'T', project: 'Acme', group: '', note: '', prio: 'medium', status: 'open', createdAt: '2026-12-01T00:00:00.000Z' }] });
+  assert.equal((await api('POST', '/api/projects/Acme/sprints', { sprints: 'abc' })).status, 400);
+  assert.equal((await api('POST', '/api/projects/Acme/sprints', { sprints: '1234567890' })).status, 200);
+  assert.deepEqual(B().projectSprints, { Acme: '1234567890' });
+  assert.equal((await api('PATCH', '/api/items/i-aaa-1111', { sprintsId: '5550001' })).body.sprintsId, '5550001');
+  assert.equal((await api('PATCH', '/api/items/i-aaa-1111', { note: 'x' })).body.sprintsId, '5550001');
+  assert.equal((await api('PATCH', '/api/projects/Acme', { name: 'Acme2' })).status, 200);
+  assert.deepEqual(B().projectSprints, { Acme2: '1234567890' });
+  assert.equal((await api('DELETE', '/api/projects/Acme2')).status, 200);
+  assert.equal(B().projectSprints, undefined);
+});
+
+test('Sprints IDs: anyone but an Admin gets 403', async () => {
+  useStore({ projects: ['Acme'], items: [{ id: 'i-aaa-1111', title: 'T', project: 'Acme', group: '', note: '', prio: 'medium', status: 'open', createdAt: '2026-12-01T00:00:00.000Z' }] });
+  const was = process.env.ADMIN_USERS;
+  process.env.ADMIN_USERS = '';
+  try {
+    assert.equal((await api('POST', '/api/projects/Acme/sprints', { sprints: '1234567890' })).status, 403);
+    assert.equal((await api('PATCH', '/api/items/i-aaa-1111', { sprintsId: '5550001' })).status, 403);
+    assert.equal((await api('POST', '/api/items', { title: 'N', project: 'Acme', sprintsId: '5550001' })).status, 403);
+    assert.equal((await api('PATCH', '/api/items/i-aaa-1111', { note: 'fine' })).status, 200);
+  } finally { if (was === undefined) delete process.env.ADMIN_USERS; else process.env.ADMIN_USERS = was; }
+  assert.equal(B().projectSprints, undefined);
+});

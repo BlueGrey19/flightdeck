@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Triage Board</title>
+<title>Hoot's Flightdeck</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script>
   // Apply the theme before first paint so there's no flash of the wrong one.
@@ -18,8 +18,8 @@
 <meta name="theme-color" content="#090d1f" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Triage">
-<link rel="icon" type="image/svg+xml" href="/icons/logo/logo-stack.svg">
+<meta name="apple-mobile-web-app-title" content="Flightdeck">
+<link rel="icon" type="image/svg+xml" href="/icons/logo/logo-radar.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,10 +34,9 @@
   <!-- ================= Sidebar ================= -->
   <aside class="side" id="side" aria-label="Main menu">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 64 64"><rect width="64" height="64" fill="#0f1430"/><rect x="13" y="13" width="38" height="7.5" rx="3.75" fill="#fb5476"/><rect x="13" y="24" width="29" height="7.5" rx="3.75" fill="#fbbf24"/><rect x="13" y="35" width="21" height="7.5" rx="3.75" fill="#2dd4bf"/><rect x="13" y="46" width="12" height="7.5" rx="3.75" fill="#8790b5"/></svg>
-      </span>
-      <span class="brand-name">Triage Board</span>
+      <span class="brand-owl" id="brandOwl" aria-hidden="true"></span>
+      <span class="brand-text"><span class="brand-hoot">Hoot's</span><span class="brand-name">Flightdeck</span></span>
+      <span class="brand-slogan">Everything on your radar</span>
     </div>
 
     <nav class="nav" id="nav">
@@ -45,46 +44,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
         <input class="search" id="sq" type="search" role="combobox" aria-expanded="false" aria-controls="sqList" aria-autocomplete="list" placeholder="Search" autocomplete="off" aria-label="Search items, projects, groups, snippets and the archive">
         <kbd id="sqKbd">Ctrl K</kbd>
-      </div>
-
-      <div class="nav-group board-acc">
-        <div class="nav-row">
-          <button class="nav-item" data-nav="board" id="navBoard">
-            <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="2"/><rect x="14" y="3" width="7" height="11" rx="2"/></svg>
-            <span>Board</span>
-            <span class="nav-count" id="navBoardCount"></span>
-          </button>
-        </div>
-      </div>
-
-      <div class="nav-group board-acc">
-        <div class="nav-row">
-          <button class="nav-item" id="navProjHead" aria-expanded="true" aria-controls="navProjects">
-            <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
-            <span>Projects</span>
-            <svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-          <button class="nav-caret" id="newProj" aria-label="New project" title="New project"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-        </div>
-        <div class="nav-sub" id="navProjects"></div>
-      </div>
-
-      <div class="nav-group board-acc">
-        <button class="nav-item" id="navPrioHead" aria-expanded="true" aria-controls="navPrios">
-          <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg>
-          <span>Priority</span>
-          <svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="nav-sub" id="navPrios"></div>
-      </div>
-
-      <div class="nav-group board-acc">
-        <div class="nav-row">
-          <button class="nav-item" data-nav="archive" id="navArchive">
-            <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>
-            <span>Archive</span>
-          </button>
-        </div>
       </div>
 
       <div class="nav-group board-acc">
@@ -108,6 +67,41 @@
 
       <div class="nav-group board-acc">
         <div class="nav-row">
+          <button class="nav-item" id="navProjHead" aria-expanded="true" aria-controls="navProjects">
+            <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+            <span>Projects</span>
+            <svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <button class="nav-caret" id="newProj" aria-label="New project" title="New project"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button class="nav-caret" id="navReorder" aria-label="Reorder projects" title="Reorder projects">&#8597;</button>
+        </div>
+        <div class="nav-sub" id="navProjects"></div>
+        <span class="sr-only" id="navLive" aria-live="polite"></span>
+      </div>
+
+      <div class="nav-group board-acc">
+        <div class="nav-row">
+          <button class="nav-item" data-nav="board" id="navBoard">
+            <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="2"/><rect x="14" y="3" width="7" height="11" rx="2"/></svg>
+            <span>Board</span>
+            <span class="nav-count" id="navBoardCount"></span>
+          </button>
+          <button class="nav-caret" id="navBoardHead" aria-expanded="true" aria-controls="navPrios" aria-label="Priorities" title="Show or hide the priorities"><svg class="nav-chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
+        </div>
+        <div class="nav-sub" id="navPrios"></div>
+      </div>
+
+      <div class="nav-group board-acc">
+        <div class="nav-row">
+          <button class="nav-item" data-nav="archive" id="navArchive">
+            <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>
+            <span>Archive</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="nav-group board-acc">
+        <div class="nav-row">
           <button class="nav-item" data-nav="invites" id="navInv" hidden>
             <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
             <span>Invitations</span>
@@ -115,30 +109,9 @@
           </button>
         </div>
       </div>
-
-      <div class="nav-group snip-acc">
-        <div class="nav-row">
-          <button class="nav-item" data-nav="snippets" id="navSnips">
-            <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-            <span>Snippets</span>
-            <span class="nav-count" id="navSnipCount"></span>
-          </button>
-        </div>
-      </div>
     </nav>
 
     <div class="side-foot">
-      <div class="theme" role="group" aria-label="Theme" id="themeSw">
-        <button data-theme-pref="system" title="Match system">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Auto</span>
-        </button>
-        <button data-theme-pref="light" title="Light">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Light</span>
-        </button>
-        <button data-theme-pref="dark" title="Dark">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dark</span>
-        </button>
-      </div>
       <div class="unit-card" id="unitCard" hidden>
         <div class="uc-step" id="ucRole" hidden>
           <b>What’s your role?</b>
@@ -159,6 +132,12 @@
           </div>
         </div>
       </div>
+      <button class="nav-item snip-acc" data-nav="snippets" id="navSnips">
+        <svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span>Snippets</span>
+        <span class="nav-count" id="navSnipCount"></span>
+      </button>
+      <button type="button" class="live" data-sync data-state="ok"><i aria-hidden="true"></i><span class="sync-txt">Saved locally</span></button>
       <div class="who" id="who" role="button" tabindex="0" title="Your profile">
         <img id="whoAvatar" alt="" width="34" height="34" hidden>
         <span class="who-local" id="whoLocal" aria-hidden="true">
@@ -186,10 +165,17 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
       <span class="topbar-title" id="topTitle">Board</span>
+      <button type="button" class="live top-sync" data-sync data-short data-state="ok"><i aria-hidden="true"></i><span class="sync-txt">Saved locally</span></button>
+      <button type="button" class="icon-btn" id="topMore" aria-label="Project menu" aria-haspopup="menu" aria-expanded="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      </button>
     </header>
 
     <!-- The running timer: a floating pill, on every page -->
     <div class="timerbar" id="timerBar" hidden></div>
+
+    <!-- Phone: floating add button (Add item / Quick add) -->
+    <button type="button" class="fab" id="fab" aria-label="Add" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 
     <!-- Sign-in / first-run setup (GitHub mode) -->
     <section class="gate" id="gate" hidden></section>
@@ -201,7 +187,6 @@
           <div class="title-row">
             <span class="crew-head" id="boardBlip"></span>
             <h1 id="boardTitle">All items</h1>
-            <button type="button" class="live" data-sync data-state="ok"><i aria-hidden="true"></i><span class="sync-txt">Saved locally</span></button>
             <div class="seg-toggle" role="group" aria-label="Whose items" id="agSw" hidden>
               <button data-ag="mine" aria-pressed="true">Mine <i></i></button>
               <button data-ag="agents" aria-pressed="false">Agents <i></i></button>
@@ -259,7 +244,6 @@
           <p class="kicker">Board</p>
           <div class="title-row">
             <h1>Archive</h1>
-            <button type="button" class="live" data-sync data-state="ok"><i aria-hidden="true"></i><span class="sync-txt">Saved locally</span></button>
             <div class="seg-toggle" role="group" aria-label="Whose items" id="archAgSw" hidden>
               <button data-ag="mine" aria-pressed="true">Mine <i></i></button>
               <button data-ag="agents" aria-pressed="false">Agents <i></i></button>
@@ -274,9 +258,12 @@
           <input class="search" id="archSearch" type="search" placeholder="Search the archive…" autocomplete="off" aria-label="Search the archive">
           <kbd>/</kbd>
         </div>
-        <div class="arch-sel"><label class="sr-only" for="archProj">Project</label><select id="archProj"></select></div>
-        <div class="arch-sel"><label class="sr-only" for="archStage">Stage</label><select id="archStage"></select></div>
-        <div class="arch-sel"><label class="sr-only" for="archGrp">Group</label><select id="archGrp"></select></div>
+        <button type="button" class="tool-btn arch-fbtn" id="archFilters" aria-expanded="false" aria-controls="archPan">Filters</button>
+        <div class="arch-pan" id="archPan">
+          <div class="arch-sel"><label class="sr-only" for="archProj">Project</label><select id="archProj"></select></div>
+          <div class="arch-sel"><label class="sr-only" for="archStage">Stage</label><select id="archStage"></select></div>
+          <div class="arch-sel"><label class="sr-only" for="archGrp">Group</label><select id="archGrp"></select></div>
+        </div>
       </div>
       <div id="archBanner"></div>
       <div id="archList" class="arch-list"><p class="empty">Loading…</p></div>
@@ -290,7 +277,6 @@
             <p class="kicker">Time</p>
             <div class="title-row">
               <h1>Timesheet</h1>
-              <button type="button" class="live" data-sync data-state="ok"><i aria-hidden="true"></i><span class="sync-txt">Saved locally</span></button>
             </div>
           </div>
           <span class="hoot-patch" id="tsHoot"></span>
@@ -307,7 +293,7 @@
           <span class="ts-range" id="tsRange" aria-live="polite"></span>
         </div>
         <div class="arch-sel ts-proj-sel"><label class="sr-only" for="tsProj">Project</label><select id="tsProj"></select></div>
-        <button type="button" class="ts-toggle" id="tsExact" role="switch" aria-checked="false" title="Show the exact time logged instead of rounding each entry up to 15 minutes">
+        <button type="button" class="ts-toggle" id="tsExact" role="switch" aria-checked="false" title="Show the exact time logged instead of rounding to 15 minutes">
           <span class="ts-toggle-lab">Exact times</span><i class="crew-sw-knob" aria-hidden="true"></i>
         </button>
         <span class="grow"></span>
@@ -327,7 +313,7 @@
         </div>
         <div class="race-side">
           <div id="raceAct"></div>
-          <span class="race-upd" id="raceUpd" title="Totals refresh as people open Triage Board"></span>
+          <span class="race-upd" id="raceUpd" title="Totals refresh as people open Flightdeck"></span>
         </div>
       </div>
       <p class="psub race-note" id="raceNote" hidden>Join a unit to race.</p>
@@ -342,7 +328,6 @@
           <div class="title-row">
             <span class="crew-head" id="snipBlip"></span>
             <h1>Code library</h1>
-            <button type="button" class="live" data-sync data-state="ok"><i aria-hidden="true"></i><span class="sync-txt">Saved locally</span></button>
           </div>
           <div class="search-wrap">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -398,6 +383,7 @@
     </div>
     <div class="fld" id="mStageFld" hidden><label for="mStage">Stage</label><select id="mStage"></select></div>
     <div class="fld" id="mAgFld" hidden><label class="shu"><input type="checkbox" id="mAg"> Add for agents <span class="opt">(Agents on this project will see it)</span></label></div>
+    <div class="fld" id="mSprintsFld" hidden><label for="mSprints">Sprints item ID <span class="opt">(Admins only. The long item ID from Zoho Sprints.)</span></label><input id="mSprints" inputmode="numeric" maxlength="25" autocomplete="off"></div>
     <div class="fld"><label for="mGroup">Group / area <span class="opt">(optional)</span></label><input id="mGroup" placeholder="e.g. Books, Analytics, Truck" maxlength="80" autocomplete="off"></div>
     <div class="fld"><label for="mNote">Description <span class="opt">(optional, shown when you open the card)</span></label><textarea id="mNote" placeholder="Any detail you want on the card" maxlength="800" rows="4"></textarea></div>
     <div class="macts">
@@ -500,8 +486,9 @@
       <h2 id="acTitle">Your profile</h2>
       <div class="acct-me">
         <img id="acAvatar" alt="" width="40" height="40" hidden>
-        <div class="who-txt"><b id="acName"></b><a id="acRepo" target="_blank" rel="noopener" hidden></a><span id="acNote"></span></div>
+        <div class="who-txt"><b id="acName"></b><span id="acNote"></span><span id="acRole" hidden></span></div>
       </div>
+      <button type="button" class="btn sm icon" id="acX" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="acct-unit">
       <h3>Preferences</h3>
@@ -514,6 +501,19 @@
         <button type="button" class="crew-sw" id="roamSw" aria-pressed="false" title="Your unit’s character wanders around the app and plays hide and seek. Only you see it." hidden>
           <span class="crew-sw-lab">Roam</span><i class="crew-sw-knob" aria-hidden="true"></i>
         </button>
+        <div class="pref-row"><span>Theme</span>
+          <div class="theme" role="group" aria-label="Theme" id="themeSw">
+            <button data-theme-pref="system" title="Match system">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Auto</span>
+            </button>
+            <button data-theme-pref="light" title="Light">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Light</span>
+            </button>
+            <button data-theme-pref="dark" title="Dark">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dark</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
     <div id="acUnit"></div>
@@ -524,11 +524,22 @@
           Sign out
         </button>
       </form>
-      <button class="btn" id="acClose">Close</button>
     </div>
   </div>
 </div>
 
+
+<!-- People (Admin only, opened from the profile) -->
+<div class="modal-bg" id="pplBg">
+  <div class="modal ppl-win" role="dialog" aria-modal="true" aria-labelledby="pplTitle">
+    <div class="acct-head">
+      <h2 id="pplTitle">People</h2>
+      <button type="button" class="btn sm icon" id="pplX" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <input type="search" class="search" id="pplQ" placeholder="Search by name or unit" aria-label="Search people">
+    <ul class="plist ppl" id="acPeople"></ul>
+  </div>
+</div>
 <!-- Unit builder: create a unit or change its character -->
 <div class="modal-bg" id="ubBg">
   <div class="modal ub" role="dialog" aria-modal="true" aria-labelledby="ubTitle">

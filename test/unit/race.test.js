@@ -1,4 +1,4 @@
-// Race (#55): hours before Triage Board, the race report and the unit totals.
+// Race (#55): hours before Flightdeck, the race report and the unit totals.
 const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -72,7 +72,7 @@ async function sharedWithCat() {
   assert.equal((await api('POST', '/api/items/i-t-1/time' + Q, T('t-i-1', 60))).status, 200);
 }
 
-/* ---------- hours before Triage Board ---------- */
+/* ---------- hours before Flightdeck ---------- */
 
 test('past: SE and Admin only, not In-house, validated and cleaned; 0 removes it', async () => {
   as('bob');

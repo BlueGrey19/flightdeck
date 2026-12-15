@@ -212,3 +212,24 @@ test('patchHTML: wide scene has the tree, hollow face and bench; narrow keeps to
   assert.doesNotMatch(Crew.patchHTML('worried', 640), /class="nt ff"/);
   assert.match(Crew.patchHTML('hurt', 640), /data-wx="over"/);
 });
+
+test('pilotSvg: classic orange scarf by default, the given colour and a darker tail otherwise', () => {
+  const classic = Crew.pilotSvg(null, 42);
+  assert.match(classic, /fill:#fb923c/); assert.match(classic, /fill:#ea580c/);
+  assert.match(classic, /data-who="pilot"/); assert.match(classic, /width="42" height="42"/); assert.match(classic, /aria-hidden="true"/);
+  const blue = Crew.pilotSvg('var(--pc-blue)', 36, true);
+  assert.match(blue, /fill:var\(--pc-blue\)/); assert.match(blue, /fill:color-mix\(in srgb,var\(--pc-blue\) 75%,#000\)/);
+  assert.doesNotMatch(blue, /#fb923c/); assert.match(blue, /class="sp crew idle still"/);
+});
+
+test('zipSvg: body and darker fin take the colour; box is 16x14', () => {
+  const z = Crew.zipSvg('var(--pc-rose)', 32);
+  assert.match(z, /fill:var\(--pc-rose\)/); assert.match(z, /color-mix/);
+  assert.match(z, /data-who="zip"/); assert.match(z, /width="32" height="28" viewBox="0 0 16 14"/);
+  assert.match(Crew.zipSvg(null, 32), /fill:var\(--purple\)/);
+});
+
+test('svg and slotHTML route pilot and zip with a colour', () => {
+  assert.equal(Crew.svg('zip', 'idle', 32, false, 'red'), Crew.zipSvg('red', 32, false));
+  assert.match(Crew.slotHTML('t-zip', 'zip', 'idle', 32, false, 'red'), /data-who="zip"[^>]*>.*fill:red/);
+});

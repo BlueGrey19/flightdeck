@@ -39,8 +39,22 @@
     return r ? h + 'h ' + r + 'm' : h + 'h';
   }
 
-  // Each entry is rounded up to the next quarter hour in reports.
+  // The old rule (each entry rounded up to a quarter hour). Kept for company-system ticks stored before dayRound.
   function roundUp15(m) { return Math.ceil(m / 15) * 15; }
+  // As Zoho Sprints bills: up to the next quarter hour, but 1-2 minutes past a quarter fall back to it.
+  function roundQ(m) {
+    if (m <= 0) return 0;
+    if (m < 15) return 15;
+    var r = m % 15;
+    return r === 0 ? m : r <= 2 ? m - r : m - r + 15;
+  }
+  // One item's entries for one day: the exact minutes are added per category, then each sum is rounded once.
+  function dayRound(entries) {
+    var by = {}, c, sum = 0;
+    (entries || []).forEach(function (e) { c = catOf(e); by[c] = (by[c] || 0) + e.mins; });
+    for (c in by) sum += roundQ(by[c]);
+    return sum;
+  }
 
   // A Date, or a 'YYYY-MM-DD' string, as a local Date at midnight/the same moment.
   function toDate(d) {
@@ -121,20 +135,25 @@
     return out;
   }
 
-  // What of a week's Mon-Fri board time isn't ticked in the company system. items: [{ project, time: [{ day, mins }] }],
-  // coTicks: { day: { project: mins } }. A project's day total (each entry rounded up to 15 min, as the Timesheet does)
-  // counts when it's above 0 and has no tick or a stale one (stored mins differ). -> { days: [{ day, projects, mins, changed }], total }
+  // What of a week's Mon-Fri board time isn't ticked in the company system. items: [{ project, time: [{ day, mins, cat }] }],
+  // coTicks: { day: { project: mins } }. A project's day total (per item, day and category: exact minutes added, then rounded
+  // once, as the Timesheet does) counts when it's above 0 and has no tick or a stale one. A tick equal to the old per-entry
+  // rounded total still counts as done. -> { days: [{ day, projects, mins, changed }], total }
   function missingLog(monday, items, coTicks) {
-    var out = { days: [], total: 0 }, i, k, tot = {};
+    var out = { days: [], total: 0 }, i, k, tot = {}, old = {};
     (items || []).forEach(function (it) {
-      var p = it.project || '(no project)';
-      (it.time || []).forEach(function (e) { var key = e.day + '\n' + p; tot[key] = (tot[key] || 0) + roundUp15(e.mins); });
+      var p = it.project || '(no project)', byDay = {};
+      (it.time || []).forEach(function (e) {
+        (byDay[e.day] = byDay[e.day] || []).push(e);
+        var key = e.day + '\n' + p; old[key] = (old[key] || 0) + roundUp15(e.mins);
+      });
+      Object.keys(byDay).forEach(function (day) { var key = day + '\n' + p; tot[key] = (tot[key] || 0) + dayRound(byDay[day]); });
     });
     for (i = 0; i < 5; i++) {
       var d = { day: addDays(monday, i), projects: [], mins: 0, changed: [] };
       for (k in tot) {
         var at = k.indexOf('\n'), p = k.slice(at + 1), t = ((coTicks || {})[d.day] || {})[p] || 0;
-        if (k.slice(0, at) !== d.day || !tot[k] || t === tot[k]) continue;
+        if (k.slice(0, at) !== d.day || !tot[k] || t === tot[k] || t === old[k]) continue;
         d.projects.push(p); d.mins += tot[k]; if (t) d.changed.push(p);
       }
       if (!d.projects.length) continue;
@@ -146,7 +165,7 @@
 
   return {
     weekHealth: weekHealth, missingLog: missingLog, dowFull: dowFull, CATS: CATS, lastCat: lastCat, catOf: catOf,
-    MAX_MINS: MAX_MINS, parseDuration: parseDuration, fmtMins: fmtMins, roundUp15: roundUp15,
+    MAX_MINS: MAX_MINS, parseDuration: parseDuration, fmtMins: fmtMins, roundUp15: roundUp15, roundQ: roundQ, dayRound: dayRound,
     toDate: toDate, localDay: localDay, weekStart: weekStart, addDays: addDays, dayLabel: dayLabel, dowShort: dowShort, fmtClock: fmtClock
   };
 });

@@ -1,4 +1,4 @@
-/* Triage Board service worker. Keeps the app shell on the device so the app
+/* Flightdeck service worker. Keeps the app shell on the device so the app
  * opens offline (the board's own data is cached by app.js in localStorage).
  * The server replaces __SW_VERSION__ with a hash of public/, so every deploy
  * is a new worker with a fresh cache. Never touches /api/ or /auth/. */
@@ -9,7 +9,7 @@ var SHELL_FILES = [
   '/', '/index.html', '/app.js', '/styles.css', '/mascot.js', '/roam.js', '/timeutil.js', '/snipvars.js',
   '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png',
-  '/icons/apple-touch-icon.png', '/icons/favicon-32.png', '/icons/logo/logo-stack.svg',
+  '/icons/apple-touch-icon.png', '/icons/favicon-32.png', '/icons/logo/logo-radar.svg',
   '/vendor/highlight.min.js'
 ];
 

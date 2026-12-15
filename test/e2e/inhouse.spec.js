@@ -11,7 +11,7 @@ const CTX = { viewport: { width: 1300, height: 900 }, colorScheme: 'light', time
 function setup(page, app) {
   const disk = () => JSON.parse(fs.readFileSync(path.join(app.dataDir, 'board.json'), 'utf8'));
   const arc = () => JSON.parse(fs.readFileSync(path.join(app.dataDir, 'archive.json'), 'utf8'));
-  const saved = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
+  const saved = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
   const card = t => page.locator('.card[aria-label="' + t + '"]');
   const txt = async loc => ((await loc.textContent()) || '').replace(/\s+/g, ' ').trim();
   const open = async now => {
@@ -164,7 +164,7 @@ test.describe('in-house categories', () => {
     ok(names === 'Other (Admin)|Meetings|Training|Internal', 'category bands: ' + names);
     ok(await page.locator('.band .crew-slot').count() === 0, 'no crew on the bands');
     const who = await page.$$eval('#boardBlip svg', els => els.map(e => e.dataset.who).join(','));
-    ok(who === 'blip,hoot,blipo', 'Blip, Hoot and orange Blip in the header: ' + who);
+    ok(who === 'blipo,hoot', 'orange Blip and Hoot in the header (no unit): ' + who);
     ok((await txt(page.locator('#ihSum'))) === 'This week 45m · This month 1h 45m · This year 2h 30m', 'time summary: ' + await txt(page.locator('#ihSum')));
     ok(await card('Admin').locator('xpath=ancestor::section[@data-band]').getAttribute('data-band') === 'admin', 'no category means Other (Admin)');
     ok(await card('Team sync').locator('xpath=ancestor::section[@data-band]').getAttribute('data-band') === 'meetings', 'Team sync is under Meetings');

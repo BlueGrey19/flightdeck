@@ -14,7 +14,7 @@ test('pwa', async ({ browser, app }, testInfo) => {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  const state = s => page.waitForFunction(s => document.querySelector('#boardView [data-sync]').dataset.state === s, s, { timeout: 20000 });
+  const state = s => page.waitForFunction(s => document.querySelector('#side [data-sync]').dataset.state === s, s, { timeout: 20000 });
   const serverItem = async id => ((await (await fetch(app.baseURL + '/api/board')).json()).items || []).find(i => i.id === id);
 
   // 1. Manifest and install metadata
@@ -42,12 +42,12 @@ test('pwa', async ({ browser, app }, testInfo) => {
   await page.waitForSelector('.card[data-id="i-pwa-1"]', { timeout: 15000 });
   ok(await page.locator('.card[data-id="i-pwa-2"]').count() === 1, 'offline reload: app shell and board render from cache');
   await state('offline');
-  ok(/offline/i.test(await page.locator('#boardView [data-sync]').textContent()), 'sync label says offline');
+  ok(/offline/i.test(await page.locator('#side [data-sync]').textContent()), 'sync label says offline');
 
   // 4. A change made offline waits, then syncs when back online
   await page.locator('.card[data-id="i-pwa-1"] [data-act="done"]').click();
-  await page.waitForFunction(() => /1 change/.test(document.querySelector('#boardView [data-sync]').textContent), null, { timeout: 5000 });
-  ok(['pending', 'offline'].includes(await page.locator('#boardView [data-sync]').getAttribute('data-state')), 'change is waiting while offline');
+  await page.waitForFunction(() => /1 change/.test(document.querySelector('#side [data-sync]').textContent), null, { timeout: 5000 });
+  ok(['pending', 'offline'].includes(await page.locator('#side [data-sync]').getAttribute('data-state')), 'change is waiting while offline');
   ok((await serverItem('i-pwa-1')).status === 'open', 'server not changed yet');
   await ctx.setOffline(false);
   await state('ok');

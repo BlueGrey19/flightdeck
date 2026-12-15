@@ -280,7 +280,7 @@ test.describe('shared: sharing UI', () => {
       await page.check('#shUnitFld input[data-l="matt"]');
       await page.click('#shGo');
       await page.waitForFunction(() => !document.getElementById('shareBg').classList.contains('open'));
-      await page.locator('.toast', { hasText: 'Shared Plan with @matt. They’ll see an invitation in Triage Board.' }).waitFor({ state: 'attached' });
+      await page.locator('.toast', { hasText: 'Shared Plan with @matt. They’ll see an invitation in Flightdeck.' }).waitFor({ state: 'attached' });
       const dir = sharedDir(app, 'me/triage-shared-plan');
       const sb = readJ(path.join(dir, 'board.json'));
       ok(sb.items.length === 1 && sb.items[0].id === 'i-sh-p1' && !sb.items[0].time, 'shared board has the item without time');

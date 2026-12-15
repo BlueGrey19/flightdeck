@@ -52,7 +52,7 @@ test.describe('roam', () => {
     await page.locator('.roamer svg.uchar').waitFor();
     await page.waitForFunction(() => !document.querySelector('#tsHoot .buddy-walker'));
     ok(true, 'out of the patch and roaming');
-    await page.click('#acClose');
+    await page.click('#acX');
 
     // it gets about: walks in, rests, then explores, strolls or goes to hide
     await actIs(page, ['explore', 'stroll', 'hide']);
@@ -120,7 +120,7 @@ test.describe('roam', () => {
     await page.locator('#acUnit .acct-unit').first().waitFor();
     ok(await page.locator('#crewSw').isVisible() && await page.locator('#roamSw').evaluate(e => e.hidden), 'Show crew, but no Roam switch without a unit');
     ok(await page.locator('.roamer').count() === 0, 'nobody roams');
-    await page.click('#acClose');
+    await page.click('#acX');
     await page.context().close();
 
     inUnit(app);

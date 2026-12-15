@@ -1,6 +1,6 @@
 # Getting started (for invited users)
 
-Someone on your team runs a Triage Board and has invited you. This page takes you
+Someone on your team runs a Flightdeck and has invited you. This page takes you
 from nothing to your own board on your laptop and phone in about five minutes. Back
 to the [README](../README.md).
 

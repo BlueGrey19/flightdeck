@@ -113,7 +113,7 @@ test('archive, delete, restore, close, reopen and stage moves are logged or stam
   assert.ok(sb().log.every(e => e.by === 'bob' || e.by === 'cat' || e.by === 'ipl'));
 });
 
-test('colour and hours before Triage Board do not count; the log keeps the last 50', async () => {
+test('colour and hours before Flightdeck do not count; the log keeps the last 50', async () => {
   sharedAs('bob');
   await api('PATCH', S + '/projects/Theirs', { color: 'blue' });
   assert.equal(sb().log, undefined);

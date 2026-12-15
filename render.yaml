@@ -1,4 +1,4 @@
-# Render Blueprint: a free web service for Triage Board in GitHub mode.
+# Render Blueprint: a free web service for Flightdeck in GitHub mode.
 # Values marked sync: false are asked for in the Render dashboard; no secrets live in this file.
 # See docs/github-setup.md ("Hosting on Render").
 services:

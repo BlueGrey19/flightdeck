@@ -19,7 +19,7 @@ test('steps', async ({ browser, app }, testInfo) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept());
-  const st = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
+  const st = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
   const steps = id => (disk().items.find(i => i.id === id) || {}).subtasks;
   const focusCls = () => page.evaluate(() => document.activeElement && document.activeElement.className);
 
@@ -123,7 +123,7 @@ test('steps', async ({ browser, app }, testInfo) => {
   await page.keyboard.type(' +more');
   const editVal = await page.locator('#detail .sub-edit').inputValue();
   await page.unroute('**/api/**');
-  await page.evaluate(() => document.querySelector('#boardView [data-sync]').click());
+  await page.evaluate(() => document.querySelector('#side [data-sync]').click());
   await st(); await wait(300);
   ok(await page.locator('#detail .sub-edit').count() === 1 && await page.locator('#detail .sub-edit').inputValue() === editVal, 'in-progress edit survives background re-render: ' + editVal);
   ok((await focusCls()) === 'sub-edit', 'edit input keeps focus');
@@ -139,7 +139,7 @@ test('steps', async ({ browser, app }, testInfo) => {
   await page.locator('#detail .sub-add').focus();
   await page.keyboard.type('Z');
   await page.unroute('**/api/**');
-  await page.evaluate(() => document.querySelector('#boardView [data-sync]').click());
+  await page.evaluate(() => document.querySelector('#side [data-sync]').click());
   await st(); await wait(300);
   const av = await page.locator('#detail .sub-add').inputValue();
   ok(av === 'half typZed', 'add input text and caret survive re-render: ' + av);
@@ -206,7 +206,7 @@ test('steps: clicking another step after editing one', async ({ browser, app }, 
   await p.evaluate(() => fetch('/api/items', { method: 'POST', headers: { 'X-Triage': '1', 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: 'Click test', subtasks: [{ text: 'One' }, { text: 'Two' }, { text: 'Three' }] }) }));
   await p.reload(); await p.waitForSelector('#board .card');
-  const st = () => p.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
+  const st = () => p.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
   const steps = () => disk().items[0].subtasks.map(s => s.text + (s.done ? '✓' : ''));
   await p.locator('.card [data-act="more"]').first().click();
   await p.click('#pop [data-a="open"]');

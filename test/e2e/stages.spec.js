@@ -21,7 +21,7 @@ test('stages', async ({ browser, app }, testInfo) => {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => { errors.push(e.message); ok(false, 'page error: ' + e.message); });
-  const st = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(300));
+  const st = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 }).then(() => wait(300));
   const toastTxt = async () => ((await page.locator('.toast .toast-msg').textContent()) || '').trim();
   const api = (m, u, b) => page.evaluate(([m, u, b]) => fetch(u, { method: m, headers: { 'X-Triage': '1', 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
     .then(async r => ({ s: r.status, j: await r.json().catch(() => null) })), [m, u, b]);
@@ -166,7 +166,7 @@ test('stages', async ({ browser, app }, testInfo) => {
   await goProject('Alpha');
   await openEditFor('i-st-a1');
   await page.click('#mSave'); await wait(300);
-  ok(bItem('i-st-a1').stage === undefined && await page.locator('#boardView [data-sync]').getAttribute('data-state') === 'ok', 'saving an unchanged stage-less item sends nothing');
+  ok(bItem('i-st-a1').stage === undefined && await page.locator('#side [data-sync]').getAttribute('data-state') === 'ok', 'saving an unchanged stage-less item sends nothing');
   await openEditFor('i-st-a1');
   await pick('mStageBtn', 'golive');
   await page.click('#mSave'); await st();
@@ -339,7 +339,7 @@ test('stages', async ({ browser, app }, testInfo) => {
   await confirmOk(); await wait(400);
   ok(await card('i-st-ad').count() === 0 && await curSeg() === 'Go Live (current stage)', 'offline: the move shows immediately');
   ok(/Alpha\s*·\s*Go Live/.test(await navText('Alpha')), 'offline: sidebar updated');
-  ok(await page.locator('#boardView [data-sync]').getAttribute('data-state') !== 'ok', 'offline: not synced');
+  ok(await page.locator('#side [data-sync]').getAttribute('data-state') !== 'ok', 'offline: not synced');
   ok(disk().projectStages.Alpha === undefined && !!bItem('i-st-ad'), 'offline: nothing on disk yet');
   await page.reload(); await page.waitForSelector('#board .card');
   await goProject('Alpha');
@@ -348,7 +348,7 @@ test('stages', async ({ browser, app }, testInfo) => {
   const posts = [];
   page.on('request', q => { if (q.method() === 'POST' && /\/api\/projects\/Alpha\/stage$/.test(q.url())) posts.push(q.url()); });
   await page.unroute('**/api/**');
-  await page.click('#boardView [data-sync]'); await st();
+  await page.click('#side [data-sync]'); await st();
   ok(posts.length === 1, 'saved exactly once after reconnecting (' + posts.length + ' request)');
   ok(disk().projectStages.Alpha === 'golive' && !bItem('i-st-ad') && aItem('i-st-ad') && aItem('i-st-ad').stage === 'implementation', 'saved: stage set, done item archived with its stage');
   ok(arc().items.filter(i => i.id === 'i-st-ad').length === 1, 'archived once');
@@ -437,7 +437,7 @@ test.describe('new projects start in Discovery', () => {
   test('Discovery is current, Move to Implementation drops the entry', async ({ browser, app }, testInfo) => {
     const { ok, done } = checks(testInfo);
     const disk = () => JSON.parse(fs.readFileSync(path.join(app.dataDir, 'board.json'), 'utf8'));
-    const saved = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
+    const saved = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
     const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(app.baseURL);

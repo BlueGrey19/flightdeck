@@ -30,7 +30,7 @@ Sign in with GitHub and keep your data in your own private repo. Back to the
 
   ```
   <your-username>/triage-data
-  ├── board.json              projects (colours, stages) + triage items, checklists, time
+  ├── board.json              projects (colours, stages) + items, checklists, time
   │                           entries and the running timer
   ├── archive.json            archived items and closed projects (made on first archive)
   └── snippets/
@@ -55,7 +55,7 @@ GitHub → **Settings → Developer settings → GitHub Apps → New GitHub App*
 
 | Field | Value |
 |---|---|
-| GitHub App name | anything, e.g. `my-triage-board` |
+| GitHub App name | anything, e.g. `my-flightdeck` |
 | Homepage URL | `http://localhost:4317` (or your hosted URL) |
 | Callback URL (GitHub now labels it **Redirect URI**) | `http://localhost:4317/auth/callback` |
 | Expire user authorization tokens | ✅ leave on |
@@ -70,7 +70,7 @@ Click **Create GitHub App**, then on the app's page:
 
 - Copy the **Client ID**.
 - Click **Generate a new client secret** and copy it.
-- Note the app's URL name (the `my-triage-board` part of `github.com/apps/my-triage-board`).
+- Note the app's URL name (the `my-flightdeck` part of `github.com/apps/my-flightdeck`).
 
 ## 2. Create your data repo and install the app on it
 
@@ -93,7 +93,7 @@ Fill in `.env`:
 BASE_URL=http://localhost:4317
 GITHUB_CLIENT_ID=Iv23li...
 GITHUB_CLIENT_SECRET=...
-GITHUB_APP_SLUG=my-triage-board
+GITHUB_APP_SLUG=my-flightdeck
 SESSION_SECRET=<output of the command below>
 ```
 

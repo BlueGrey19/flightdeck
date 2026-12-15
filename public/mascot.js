@@ -50,7 +50,29 @@
   var HOOT_HURT = { b: '#97775f', w: '#fff7ed', c: '#dfc7ad', y: '#cea054', k: '#2b1a0e' };
   var HOOT_FAINT = { b: '#7d7068', w: '#fff7ed', c: '#c9bdb2', y: '#a8a29e', k: '#2b1a0e' };
 
-  Crew.svg = function (who, mood, size, still) {
+  /* Pilot Hoot (goggles, scarf: the brand mark) and Zip (a side-on jet): fixed art that takes a project colour.
+     colour is any CSS colour (null = the classic orange scarf); the darker shade is mixed from it. Idle only, no moods.
+     Zip's art stops at row 13, so his box is cropped to 16x14 and bottoms line up with Hoot's. */
+  var PILOT = ['..............', '..............', '..bgg....ggb..', '.nncCnnnncCnn.', '..bbbbbbbbbb..', '.bbwwwbbwwwbb.', '.bbwkwbbwkwbb.', '.bbwwwbbwwwbb.', '..bbbbyybbbb..', '..bbppppppbb..', '..ssssssssss..', '..bbppppppbSS.', '....y....y..S.', '...yy....yy...'];
+  var ZIP = ['................', '................', '................', '.DD.............', '.DDD............', '.DDDD.....WWW...', '..PPPPPPPWWWWW..', 'RPPPPPPPPPPPPPP.', 'FPPPPPPPPPPPEEPP', 'RPPPPPPPPPPPEAPP', '.LLLLLLLLLLPPPPP', '..LLLDDDDDLLLL..', '......DDDD......', '.......DD.......'];
+  function darker(c) { return 'color-mix(in srgb,' + c + ' 75%,#000)'; }
+  function art(who, rows, pal, eyeCh, w, h, g, size, still, plain) {
+    var body = [], eyes = [];
+    rows.forEach(function (row, y) { row.split('').forEach(function (ch, x) { if (pal[ch]) (ch === eyeCh ? eyes : body).push(px(x, y, pal[ch])); }); });
+    return '<svg class="' + (plain ? 'plain' : 'sp crew idle' + (still ? ' still' : '') + '" data-who="' + who + '" data-mood="idle') + '" style="--g:' + g + ';width:' + size + 'px;height:' + size * h / w + 'px" width="' + size + '" height="' + size * h / w + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><g class="body">' + body.join('') + '<g class="eyes">' + eyes.join('') + '</g></g></svg>';
+  }
+  Crew.pilotSvg = function (colour, size, still, plain) { // plain: not a crew sprite (the logo: no animation, ignores the Show crew switch)
+    var s = colour || '#fb923c', t = colour ? darker(colour) : '#ea580c';
+    return art('pilot', PILOT, { b: '#b07d56', g: '#94a3b8', n: '#7c4a24', c: '#67e8f9', C: '#a5f3fc', w: '#fff7ed', k: '#2b1a0e', y: '#f59e0b', p: '#f5d0a9', s: s, S: t }, 'k', 14, 14, s, size, still, plain);
+  };
+  Crew.zipSvg = function (colour, size, still) {
+    var c = colour || 'var(--purple)';
+    return art('zip', ZIP, { P: c, D: darker(c), W: '#a5f3fc', E: '#ffffff', A: '#0b0f24', F: '#fbbf24', R: '#fb923c', L: '#e2e8f0' }, 'A', 16, 14, c, size, still);
+  };
+
+  Crew.svg = function (who, mood, size, still, colour) {
+    if (who === 'pilot') return Crew.pilotSvg(colour, size, still);
+    if (who === 'zip') return Crew.zipSvg(colour, size, still);
     var hoot = who === 'hoot', C = CREW[who];
     var P = hoot && mood === 'hurt' ? HOOT_HURT : hoot && mood === 'fainted' ? HOOT_FAINT : C.pal;
     var body = [], ec = P[C.eye], y = C.eyes, my = C.mouth;
@@ -196,13 +218,13 @@
   function slotInner(key) {
     var d = info[key], s = slot(key, d.mood);
     var still = s.still && !d.live; // a live slot never holds still
-    return { html: Crew.svg(d.who, s.mood, d.size, still), sig: s.mood + (still ? ':still' : '') };
+    return { html: Crew.svg(d.who, s.mood, d.size, still, d.colour), sig: s.mood + (still ? ':still' : '') };
   }
 
   /* Markup for a mood slot; Crew.refresh() redraws it in place when a timer ends. */
-  Crew.slotHTML = function (key, who, boardMood, size, live) {
+  Crew.slotHTML = function (key, who, boardMood, size, live, colour) {
     if (!Crew.enabled()) return '';
-    info[key] = { who: who, mood: boardMood, size: size, live: live };
+    info[key] = { who: who, mood: boardMood, size: size, live: live, colour: colour };
     var r = slotInner(key);
     return '<span class="crew-slot" data-crew-slot="' + key + '" data-sig="' + r.sig + '">' + r.html + '</span>';
   };
@@ -219,15 +241,15 @@
   };
 
   /* A fixed sprite (lineup, empty-column hint). Nothing when the crew is off. */
-  Crew.sprite = function (who, mood, size, still) {
-    return Crew.enabled() ? Crew.svg(who, mood, size, still) : '';
+  Crew.sprite = function (who, mood, size, still, colour) {
+    return Crew.enabled() ? Crew.svg(who, mood, size, still, colour) : '';
   };
 
   /* Sprite plus speech bubble (the sprite animates once, then holds still).
      Without the crew it's just the text. */
-  Crew.bubble = function (who, mood, size, html) {
+  Crew.bubble = function (who, mood, size, html, colour) {
     if (!Crew.enabled()) return '<p class="empty">' + html + '</p>';
-    return '<div class="bubble-row">' + Crew.slotHTML('bubble-' + who, who, mood, size) + '<p class="bubble empty">' + html + '</p></div>';
+    return '<div class="bubble-row">' + Crew.slotHTML('bubble-' + who, who, mood, size, false, colour) + '<p class="bubble empty">' + html + '</p></div>';
   };
 
   /* ---------- Hoot's patch: a strip of grass he walks across now and then ---------- */
@@ -580,6 +602,24 @@
     eyeRows: UBODIES.map(function (b) { return b.eyes; }) // each body's first eye row (roam.js peeks up to the eyes)
   };
   Crew.autoHatColor = function (color) { return UAUTO[color]; };
+
+  // A unit's own colour (the body colour of its character).
+  Crew.unitColor = function (ch) { return UCOLORS[Math.max(0, Math.min(8, ch.color | 0))][0]; };
+
+  // A little 32x16 pixel plane facing right in the given stripe/tail colour; closed = canopy shut (no pilot gap). size is the width in px.
+  var PLANE = ['................................', '................................', '................................', '................................', '..TT............................', '..TTT...........................', '..TTTT..........................', '..TTTTT.............WW.......P..', '..TTTTTB.............WW......P..', '..BBBBBBBB........BBBBBBBBBN.P..', '...BBBBBBBBBBBBBBBBBBBBBBBBNNP..', '...SSSSSSSSSSSSSSSSSSSSSSSSNNP..', '....DDDDDDDDDDDDDDDDDDDDDDDN.P..', '..........SSSSSSSSSSSSSS.....P..', '............K.......K...........', '...........KKK.....KKK..........'];
+  Crew.planeSvg = function (colour, closed, size) {
+    var pal = { B: '#f1f5f9', S: colour, D: '#cbd5e1', W: '#a5f3fc', P: '#94a3b8', K: '#334155', T: colour, N: '#64748b' }, out = [];
+    PLANE.forEach(function (row, y) {
+      for (var x = 0; x < 32; x++) {
+        var c = pal[row.charAt(x)];
+        if (closed && y === 8 && x >= 12 && x <= 16) c = '#a5f3fc';
+        if (closed && y === 9 && x >= 10 && x <= 17) c = '#67e8f9';
+        if (c) out.push(px(x, y, c));
+      }
+    });
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 16" width="' + size + '" height="' + (size / 2) + '" shape-rendering="crispEdges" style="stroke:none" aria-hidden="true">' + out.join('') + '</svg>';
+  };
 
   // An SVG string of a unit's character. Static unless animate (only the builder preview does).
   Crew.unitSvg = function (ch, size, animate, pose) {

@@ -15,7 +15,7 @@ test('undo', async ({ browser, app }, testInfo) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept());
-  const st = () => page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
+  const st = () => page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'ok', null, { timeout: 15000 });
   const toastTxt = async () => ((await page.locator('.toast').textContent()) || '').trim();
   const toastShown = () => page.evaluate(() => { const t = document.querySelector('.toast'); return !!t && t.classList.contains('show'); });
   const undoVisible = () => page.locator('.toast.show .toast-btn:not([hidden])').count();
@@ -123,12 +123,12 @@ test('undo', async ({ browser, app }, testInfo) => {
   await page.route('**/api/**', r => r.request().method() === 'GET' ? r.continue() : r.abort('connectionreset'));
   await card().locator('[data-act="status"]').click();
   await page.click('#pop [data-s="blocked"]');
-  await page.waitForFunction(() => document.querySelector('#boardView [data-sync]').dataset.state === 'pending');
+  await page.waitForFunction(() => document.querySelector('#side [data-sync]').dataset.state === 'pending');
   ok(await undoVisible() === 1, 'save failure toast didn’t push Undo off screen');
   await page.keyboard.press('Control+z');
   ok(await card().locator('.pill').textContent() === 'Doing', 'undo shows straight away while failing');
   await page.unroute('**/api/**');
-  await page.locator('#boardView [data-sync]').click();
+  await page.locator('#side [data-sync]').click();
   await st(); await wait(400);
   ok(item(id).status === 'doing', 'after reconnect the end result is the undone value');
 

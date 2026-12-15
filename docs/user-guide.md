@@ -1,6 +1,6 @@
 # User guide
 
-How to use Triage Board day to day. For setup, see the [README](../README.md); for
+How to use Flightdeck day to day. For setup, see the [README](../README.md); for
 signing in with GitHub, see [GitHub setup](github-setup.md).
 
 - [The board](#the-board)
@@ -29,8 +29,12 @@ signing in with GitHub, see [GitHub setup](github-setup.md).
   card to change it. Done items fold away under "✓ N done" in each column, and the item
   remembers the date it was marked done.
 - **Cards or Compact view.** Compact shows one line per item. Your choice is remembered.
-- **Side menu:** **Board** shows every item; **Projects** and **Priority** each fold open
-  and shut (remembered on this device) and filter the board when you click an entry.
+- **Side menu:** Timesheet, Race (when units are on), **Projects**, **Board** and Archive, with
+  Snippets, the save status and your profile pinned at the bottom. **Board** shows every item;
+  its arrow folds the four priorities under it, and **Projects** folds open and shut too
+  (remembered on this device). Clicking a project or a priority filters the board. When you
+  come back, the app reopens the screen you were last on.
+  The small **↕** button on the Projects row puts the list in reorder mode: drag a project by its **≡** handle (or focus the handle and press ↑ or ↓). Each move is saved at once; Escape or **Done** finishes, and Escape during a drag puts the project back. The order is yours alone and follows you between devices; In-house stays on top.
   The board itself has a **group filter** and **search**. They combine (e.g. Project: Acme + Group: Books),
   and every active filter shows as a removable chip under the title.
 - **Status pills** in the header show counts and work as filters too, next to a
@@ -49,7 +53,11 @@ signing in with GitHub, see [GitHub setup](github-setup.md).
   on its colour, and its chip shows in that colour on every card. In-house has no
   Settings.
 - **Themes and phones:** light, dark or auto theme (follows your system), switchable in
-  the sidebar. On phones the sidebar becomes a slide-out menu.
+  **Your profile** under **Preferences**. On phones the sidebar becomes a slide-out menu, and the top bar names the page
+  (on a project: its colour dot and name). A project's stage is a small card with **Move on**; tap the card to see every stage.
+  **Documents**, **Settings** and **Compact view** sit in the **⋯** button in the top bar, and the round **+** at the bottom right
+  gives **Add item** and **Quick add**. A small badge in the top bar appears only while changes aren't saved yet (tap it to retry).
+  Empty priority columns fold into one line, and on the Archive the pickers sit behind one **Filters** button.
 
 ## Adding items
 
@@ -130,7 +138,7 @@ Track how long each item takes, then use the **Timesheet** page to report it.
   cancels). **×** removes it, with Undo. Long notes are cut short in the list; hover to see them in full. An item holds up to 500 entries.
 - Cards show the total next to a clock icon, e.g. 2h 15m.
 
-**Timesheet page** (in the sidebar, below Archive)
+**Timesheet page** (first in the sidebar)
 
 - Shows one week, **Monday to Sunday**, with ← **This week** → to move around and a
   project filter. Rows are grouped by project (with a subtotal), one row per item, one
@@ -189,7 +197,7 @@ Every project moves through the same delivery stages. New projects start in Disc
 Every project except In-house can hold documents, usually the SOW. Click **Documents** in the project's header (next to Snippets and Settings) to see them, add more, preview or download them.
 
 - **Add:** anyone on the project can add a file or a link. A file can be any type up to 25 MB. For anything bigger, add a link to it instead (for example a WorkDrive link); a link must start with http:// or https://.
-- **Preview:** PDFs and images (png, jpeg, gif, webp) open in a viewer inside Triage Board. Other files can be downloaded. If your browser can't show a PDF in the viewer (some phones), use **Open in new tab** or **Download**.
+- **Preview:** PDFs and images (png, jpeg, gif, webp) open in a viewer inside Flightdeck. Other files can be downloaded. If your browser can't show a PDF in the viewer (some phones), use **Open in new tab** or **Download**.
 - **Remove:** SEs and Admins can remove documents on any project. An Agent can remove them on their own private projects, but not on a shared one.
 - **Who sees them:** on a shared project everyone on it sees the documents, and the change dot lights up for the others when you add or remove one. On a private project only you do.
 - **Where files are kept:** in your private data repo (`docs/`), or for a shared project in that project's shared repo. When you share a project, its files are copied to the shared repo. Closing a project keeps its documents for when you reopen it.
@@ -248,8 +256,11 @@ When units are set up, everyone picks a role once, the first time they sign in:
   and fully manages their own private projects. On a shared project the stages are read
   only. Agents can **Leave** a shared project.
 - **Admin:** set by the person running the server (`ADMIN_USERS`), never picked. Admins
-  can do everything an SE can, and in **Your profile** a **People** list lets them
-  switch anyone between SE and Agent.
+  can do everything an SE can, and in **Your profile** the **People** row opens a window where they
+  can search by username or unit and switch anyone between SE and Agent.
+  Admins can also add a **Sprints project ID** in a project's **Settings** and a **Sprints item ID** when editing an item. They are used to log timesheet time to Zoho Sprints.
+
+In **Your profile**, the unit card has one row of buttons: **Rename** and **Change character** (SEs and Admins) on the left, and the red **Leave unit** on the right.
 
 An SE has to be in a unit, so the setup card keeps asking until they create or join one. Your role stays when you leave a unit. Without units there are no roles.
 
@@ -261,10 +272,10 @@ When units are set up, the **Race** page (below Timesheet) shows your unit racin
 - **Starting and ending (Admin only):** with no race yet, an Admin sees **Start race**. **End race** (with a confirm) freezes the final standings and the Race page shows the podium with a short ceremony, played the first time you open the page after it ended (**Replay ceremony** plays it again), plus the final standings. It stays until an Admin chooses **Start new race**. While a race is ended, nothing new is counted.
 - **Badges:** when a race ends, the top 3 units get a gold, silver or bronze badge showing the race year. Units tied on points share a place (1st, 1st, 3rd), and a unit with 0 points gets none. Badges show beside the unit name on the Race page, and under **Achievements** on your unit card in your account panel.
 - **Whose hours:** a project belongs to the SE or Admin who owns it, and to that person's unit. Everyone's logged time on it counts for that unit, so an Agent's hours on a shared project go to the owner's unit, not their own. Agents' private projects don't count; SE and Admin private projects do. The page shows unit totals only.
-- **Hours before Triage Board:** open a project's **Settings** (SEs and Admins) and fill in the hours you spent on it before you started using Triage Board, with an optional note. They count once, in the race, when the project closes, and show as "carried in" on the Race page.
+- **Hours before Flightdeck:** open a project's **Settings** (SEs and Admins) and fill in the hours you spent on it before you started using Flightdeck, with an optional note. They count once, in the race, when the project closes, and show as "carried in" on the Race page.
 - **Fixed at close:** the unit a project counts for is set when its project is closed and doesn't change if the owner moves unit later. If the owner has no unit yet, it counts once they have one. Reopening a project takes it out of the race again.
 - **Race dot:** the Race entry in the side menu gets a small dot when a race starts, when it ends, or when a different unit takes the lead. Opening the Race page clears it.
-- **Refresh:** totals update when people open Triage Board (at most every 10 minutes each) and right after you close a project, so "Updated … ago" can lag a little. Time you logged on a shared project you later left isn't included.
+- **Refresh:** totals update when people open Flightdeck (at most every 10 minutes each) and right after you close a project, so "Updated … ago" can lag a little. Time you logged on a shared project you later left isn't included.
 
 ## Snippets
 
@@ -306,8 +317,10 @@ When units are set up, the **Race** page (below Timesheet) shows your unit racin
 
 Small pixel-art characters keep you company. They are decoration only and never change your data.
 
-- **Blip** (purple) sits next to the board title and reacts to the whole board you are looking at.
-  An **orange Blip** looks after the Code library, and **Hoot** the night owl looks after the
+- **Pilot Hoot** (the owl in goggles and a scarf, also the logo) sits next to the board title. On a project
+  board his scarf takes the project's colour and **Zip**, a little jet in the same colour, flies beside him.
+  On the In-house board you see an **orange Blip**, **Hoot** and, if you are in a unit, your unit's character.
+  Pilot Hoot and Zip only idle and blink; they don't change mood. The **orange Blip** looks after the Code library, and **Hoot** the night owl looks after the
   Timesheet: happy when the week has time logged, asleep on an empty week, worried while a timer has
   run more than 10 hours, and cheering when you copy or download the week. He lives on a small
   night-time grass patch in the Timesheet header and wanders across it now and then (slower when
@@ -316,17 +329,17 @@ Small pixel-art characters keep you company. They are decoration only and never 
 - **Siren** (Critical), **Ember** (High), **Mint** (Medium) and **Drift** (Low) live in their priority
   columns. Drift is usually asleep, because low priority can wait.
 - **Moods:** calm while work is in progress; happy once more than 75% is done; cheering when everything
-  is done; worried when something is **Blocked** (an open Critical item alone does not worry Blip).
+  is done; worried when something is **Blocked** (an open Critical item alone does not worry anyone).
   A column member cheers when its column is all done and worries when it has a Blocked item.
   The empty-state messages come with a speech bubble.
-- **Reactions:** when you mark an item done, its column member and Blip cheer. Setting an item to Blocked
-  makes its column member gasp. Adding items (one or Quick add) makes Blip happy, and copying a snippet
-  makes the orange Blip cheer. Undo, reloading and changes from another device don't trigger reactions.
+- **Reactions:** when you mark an item done, its column member cheers. Setting an item to Blocked
+  makes its column member gasp. Copying a snippet makes the orange Blip cheer. Undo, reloading and changes from another device don't trigger reactions.
 - **Animation:** the crew move for about 6 seconds when something changes, then hold still (calm and worried
   ones keep blinking now and then) until the next change.
 - **Your unit's character** walks with Hoot on his patch when the Timesheet header is wide.
 - **Show crew:** a switch in **Your profile** (click your name at the bottom of the sidebar) under **Preferences** turns every character off, including the Timesheet's
   health bars. It is remembered per browser, and all the text stays.
+- **Theme:** Auto, Light or Dark, a row at the end of **Preferences**, under Show crew and Roam.
 - **Roam:** if you're in a unit, **Preferences** also has a **Roam** switch, under Show crew. Turn it on and
   your unit's character leaves Hoot's patch and wanders around the app instead, on every page. It walks along
   the tops of panels and columns and hops between them, sits and looks around, and now and then plays hide
@@ -338,8 +351,8 @@ Small pixel-art characters keep you company. They are decoration only and never 
 
 ## Saving and working offline
 
-- **Every change shows immediately** and is saved in the background. The label next to
-  the page title shows the state:
+- **Every change shows immediately** and is saved in the background. The status
+  at the bottom of the side menu (above your profile) shows the state; click it to retry when it is waiting:
 
   | Label | Meaning |
   |---|---|

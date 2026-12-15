@@ -296,3 +296,25 @@ test('a new user starts with only the In-house project', () => {
   const seed = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../data/seed.json'), 'utf8'));
   assert.deepEqual(normalizeBoard(seed).projects, ['In-house']);
 });
+
+/* ---------- Zoho Sprints IDs ---------- */
+
+test('projectSprints keeps valid IDs of real projects, drops the rest, and shared boards have none', () => {
+  const raw = () => ({
+    projects: ['Acme', 'Bolt', 'Cog'], items: [],
+    projectSprints: { Acme: ' 1234567890123 ', Bolt: '12ab', Cog: '123', Gone: '1234567', 'In-house': '7654321' }
+  });
+  assert.deepEqual(normalizeBoard(raw()).projectSprints, { Acme: '1234567890123', 'In-house': '7654321' });
+  assert.equal('projectSprints' in normalizeBoard({ projects: ['Acme'], items: [], projectSprints: { Acme: 'x' } }), false);
+  assert.equal('projectSprints' in normalizeBoard(raw(), { shared: true }), false);
+});
+
+test('sanitizeItem sets, clears and rejects a Sprints item ID, In-house included', () => {
+  const it = sanitizeItem({ title: 'T', project: 'Acme', sprintsId: ' 9876543210 ' }, null);
+  assert.equal(it.sprintsId, '9876543210');
+  assert.equal(sanitizeItem({ note: 'x' }, it).sprintsId, '9876543210', 'an edit without the field keeps it');
+  assert.equal('sprintsId' in sanitizeItem({ sprintsId: '' }, it), false);
+  assert.equal('sprintsId' in sanitizeItem({ sprintsId: '12ab' }, it), false);
+  assert.equal(sanitizeItem({ title: 'T', project: 'In-house', sprintsId: '9876543210' }, null).sprintsId, '9876543210');
+  assert.equal(sanitizeItem({ project: 'In-house' }, it).sprintsId, '9876543210');
+});

@@ -1,7 +1,7 @@
 {
-  "name": "Triage Board",
-  "short_name": "Triage",
-  "description": "A to-do triage board, time tracking and code snippet library.",
+  "name": "Hoot's Flightdeck",
+  "short_name": "Flightdeck",
+  "description": "A to-do board, time tracking and code snippet library.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

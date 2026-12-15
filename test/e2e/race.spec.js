@@ -1,4 +1,4 @@
-// Race (#55): the Race page (track, standings, carried-in hours, phone layout) and "Hours before Triage Board" in Settings.
+// Race (#55): the Race page (track, standings, carried-in hours, phone layout) and "Hours before Flightdeck" in Settings.
 // Local mode: I am 'me' (the Admin unless the server runs with ADMIN_USERS=).
 const fs = require('fs');
 const path = require('path');
@@ -35,7 +35,7 @@ test.use({ seed: { projects: ['Plan'], projectColors: {}, items: [item('i-rc-p1'
 test.describe('race', () => {
   test('standings: order, You badge, gold rank, carried-in line, phone layout', async ({ browser, app }, testInfo) => {
     const { ok, done } = checks(testInfo);
-    // Alpha (me): a closed project with 30 h logged + 10 h before Triage Board = 40 h. Beta (ipl) already has 50 h.
+    // Alpha (me): a closed project with 30 h logged + 10 h before Flightdeck = 40 h. Beta (ipl) already has 50 h.
     fs.writeFileSync(path.join(app.dataDir, 'archive.json'), JSON.stringify({
       items: [item('i-rc-a1', 'Done thing', 'Shipped', [{ id: 't-rc-1', day: '2026-01-06', mins: 1080 }, { id: 't-rc-2', day: '2026-01-07', mins: 720 }])],
       projects: [{ name: 'Shipped', color: '', closedAt: NOW, past: { mins: 600, note: 'old tool' } }]
@@ -60,10 +60,10 @@ test.describe('race', () => {
     ok(await row(1).locator('.rc-w').nth(1).textContent().then(t => /^40 h/.test(t)), '40 h');
     ok(await row(0).locator('.rc-pn').textContent() === '0.5', 'Beta 0.5 points');
     ok(await page.locator('.rc-lane').count() === 2 && await page.locator('.rc-lane.mine').count() === 1, 'a lane per unit, mine marked');
-    const left = async n => Number((await page.locator('.rc-run').nth(n).getAttribute('style')).match(/left:([\d.]+)%/)[1]);
+    const left = async n => Number((await page.locator('.rc-run').nth(n).getAttribute('style')).match(/--p:([\d.]+)/)[1]);
     ok(await left(0) === 90 && await left(1) === 72, 'leader at 90%, Alpha at 40/50 of it: ' + await left(0) + ' ' + await left(1));
-    const box = await page.locator('.rc-run svg').first().boundingBox();
-    ok(Math.round(box.width) === 48, 'sprite is 48px wide, not shrunk by the global svg rule');
+    const box = await page.locator('.rc-fly > svg').first().boundingBox();
+    ok(Math.round(box.width) === 72, 'plane is 72px wide, not shrunk by the global svg rule');
     ok(await row(0).locator('.rc-sub').isHidden() && await page.locator('.rc-th').isVisible(), 'wide layout: header, no sub line');
     await page.setViewportSize({ width: 400, height: 900 });
     ok(await row(1).locator('.rc-sub').isVisible() && await page.locator('.rc-th').isHidden() && await row(1).locator('.rc-w').first().isHidden(), 'phone layout: sub line, 3 columns');
@@ -83,12 +83,12 @@ test.describe('race', () => {
     done();
   });
 
-  test('hours before Triage Board: SE and Admin set them, and they carry into the race when the project closes', async ({ browser, app }, testInfo) => {
+  test('hours before Flightdeck: SE and Admin set them, and they carry into the race when the project closes', async ({ browser, app }, testInfo) => {
     const { ok, done } = checks(testInfo);
     fs.writeFileSync(path.join(app.dataDir, 'units.json'), JSON.stringify({ units: [unit('u-e2e00001', 'Alpha', ['me'], 1)], people: {}, race: raceOf() }));
     const page = await open(browser, app, ok, '.card[data-id="i-rc-p1"]');
     await settings(page, 'Plan');
-    ok(await page.locator('#psPastH').isVisible() && /before you started using Triage Board/.test(await page.textContent('#psBody')), 'field and hint for the Admin');
+    ok(await page.locator('#psPastH').isVisible() && /before you started using Flightdeck/.test(await page.textContent('#psBody')), 'field and hint for the Admin');
     await page.fill('#psPastH', '10');
     await page.fill('#psPastNote', 'old tool');
     await page.click('#psPastSave');
@@ -127,11 +127,13 @@ test.describe('race', () => {
     ok(/End Race \d+ now\? Badges go to the top 3\./.test(await page.textContent('.rc-confirm')), 'confirm card');
     await page.click('[data-race="cancel"]');
     ok(await page.locator('.rc-confirm').count() === 0 && await page.locator('.rc-lane').count() === 2, 'cancel keeps the race running');
+    ok(await page.locator('.rc-lane .rc-fly > svg').count() === 2 && await page.locator('.rc-lane .rc-fly .rc-pilot svg').count() === 2, 'each lane has a plane with its pilot');
     await page.click('[data-race="ask"]');
     await page.click('.rc-confirm [data-race="end"]');
     await page.waitForSelector('.pd-scene');
     ok(await page.locator('.pd-block.p1 .pd-bn').textContent() === 'Alpha' && await page.locator('.pd-block.p2 .pd-bn').textContent() === 'Beta', 'Alpha on the first block, Beta on the second');
     ok(await page.locator('.pd-block.p3.empty').count() === 1, 'missing 3rd place is an empty block');
+    ok(await page.locator('.pd-sky .pd-fb svg').count() === 2 && await page.locator('.pd-fb').first().isHidden(), 'only the two placed units fly by (hidden with reduced motion)');
     ok(/Congratulations, Alpha/.test(await page.textContent('#raceSub')), 'winner named');
     ok(await page.locator('.pd-bdg.p1 svg.bdg').getAttribute('aria-label') === '1st place, Race ' + YEAR, 'gold badge on the winner');
     ok(await page.locator('.rc-tr:not(.rc-th)').nth(0).locator('svg.bdg').getAttribute('aria-label') === '1st place, Race ' + YEAR, 'badge in the table');

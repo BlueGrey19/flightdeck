@@ -114,7 +114,7 @@ test.describe('health', () => {
     await page.click('#tsThis');
 
     // Hoot's patch: scenery with his sprite in the walker
-    ok(await page.locator('#tsHoot svg.patch-scene').count() === 1 && await page.locator('#tsHoot .hoot-walker svg.sp[data-who="hoot"]').count() === 1, 'patch scenery with Hoot inside');
+    ok(await page.locator('#tsHoot svg.patch-scene:not(.patch-fx)').count() === 1 && await page.locator('#tsHoot .hoot-walker svg.sp[data-who="hoot"]').count() === 1, 'patch scenery with Hoot inside');
     // and he does walk: the first walk starts within ~3s of the page loading
     await page.reload();
     await page.clock.resume(); // the clock is paused for the rest of this test; his timers need it running

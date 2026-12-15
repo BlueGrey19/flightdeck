@@ -46,7 +46,7 @@ test('the manifest is valid and its icons exist on disk', async () => {
   const r = await fetch(base + '/manifest.webmanifest');
   assert.equal(r.status, 200);
   const m = JSON.parse(await r.text());
-  assert.equal(m.name, 'Triage Board');
+  assert.equal(m.name, "Hoot's Flightdeck");
   assert.equal(m.display, 'standalone');
   assert.equal(m.start_url, '/');
   assert.ok(m.icons.some(i => i.sizes === '192x192'));
