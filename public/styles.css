@@ -2140,3 +2140,45 @@ body.timing .fab { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
   .arch-pan { display: none; }
   .arch-filters.fopen .arch-pan { display: flex; flex-direction: column; gap: 8px; flex: 1 1 100%; padding: 10px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
 }
+
+/* ---------- days off: Timesheet header tags and hatched columns, and the Days off window ---------- */
+.ts-off-public, .ts-off-holiday, .off-tag.k-public, .off-tag.k-holiday { --oc: var(--med); }
+.ts-off-leave, .off-tag.k-leave { --oc: var(--st-doing); }
+.ts-off-sick, .off-tag.k-sick { --oc: var(--orange); }
+.off-tag, .ts-tag {
+  display: inline-block; max-width: 96px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; white-space: nowrap;
+  padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  color: var(--oc); background: color-mix(in srgb, var(--oc) 14%, transparent);
+}
+.ts-tag { margin-top: 3px; }
+.ts-table .ts-off { background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--line-2) 6px 7px); }
+.ts-dh {
+  display: block; width: calc(100% + 12px); margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; cursor: pointer;
+  text-align: right; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+}
+.ts-dh:hover, .ts-dh:focus-visible, .ts-dh[aria-expanded="true"] { background: var(--panel-3); outline: none; }
+.pop-hint { margin: 4px 9px 6px; max-width: 240px; font-size: 12px; color: var(--text-3); }
+.tsp-off { font-style: normal; font-size: 9.5px; font-weight: 800; color: var(--oc); }
+.tsp-day[aria-pressed="true"] .tsp-off { color: var(--acc-ink, #fff); }
+.modal.do-win { max-width: 480px; }
+.do-top { display: flex; align-items: center; gap: 10px; }
+.do-stats { flex: 1; display: flex; gap: 8px; min-width: 0; }
+.do-stat { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+.do-stat b { font-size: 20px; }
+.do-stat span { font-size: 11.5px; color: var(--text-3); }
+.do-top .sel-btn { flex: none; width: auto; }
+.do-note { margin: 10px 0 0; font-size: 12.5px; color: var(--text-3); }
+.do-h { margin: 16px 0 8px; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.do-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.do-fld { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-3); }
+.do-fld .sel-btn { width: 150px; }
+.do-add .seg-toggle, .do-add .btn { margin-top: 2px; }
+.do-add .btn { flex: 1 1 100%; justify-content: center; }
+.do-win .merr { margin: 6px 0 0; }
+.do-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.do-row:last-child { border-bottom: 0; }
+.do-row .off-tag { flex: none; }
+.do-when { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.do-x { flex: none; width: 32px; height: 32px; margin: -4px 0; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; font-size: 17px; line-height: 1; color: var(--text-3); }
+.do-x:hover, .do-x:focus-visible { background: var(--panel-3); color: var(--text); }
+.do-none { margin: 0; font-size: 12.5px; color: var(--text-3); }
