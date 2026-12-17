@@ -55,6 +55,13 @@
     for (c in by) sum += roundQ(by[c]);
     return sum;
   }
+  // One item's time entries, rounded the way the Timesheet does: per day and category, added then rounded once.
+  function itemRounded(entries) {
+    var by = {}, n = 0, d;
+    (entries || []).forEach(function (e) { (by[e.day] = by[e.day] || []).push(e); });
+    for (d in by) n += dayRound(by[d]);
+    return n;
+  }
 
   // A Date, or a 'YYYY-MM-DD' string, as a local Date at midnight/the same moment.
   function toDate(d) {
@@ -205,7 +212,7 @@
   return {
     holidays: holidays, holidayName: holidayName, dayOff: dayOff, isWeekday: isWeekday,
     weekHealth: weekHealth, missingLog: missingLog, dowFull: dowFull, CATS: CATS, lastCat: lastCat, catOf: catOf,
-    MAX_MINS: MAX_MINS, parseDuration: parseDuration, fmtMins: fmtMins, roundUp15: roundUp15, roundQ: roundQ, dayRound: dayRound,
+    MAX_MINS: MAX_MINS, parseDuration: parseDuration, fmtMins: fmtMins, roundUp15: roundUp15, roundQ: roundQ, dayRound: dayRound, itemRounded: itemRounded,
     toDate: toDate, localDay: localDay, weekStart: weekStart, addDays: addDays, dayLabel: dayLabel, dowShort: dowShort, fmtClock: fmtClock
   };
 });

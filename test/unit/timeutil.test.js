@@ -37,6 +37,12 @@ test('roundQ: up to a quarter hour, but 1-2 minutes past a quarter fall back', (
   assert.deepEqual([0, -5, 1, 14, 15, 16, 17, 31, 32, 33, 35, 46, 47, 62, 63].map(TU.roundQ), [0, 0, 15, 15, 15, 15, 15, 30, 30, 45, 45, 45, 45, 60, 75]);
 });
 
+test('itemRounded: rounds per day and category, then adds the days', () => {
+  assert.equal(TU.itemRounded(undefined), 0);
+  assert.equal(TU.itemRounded([{ day: '2026-01-05', mins: 20 }, { day: '2026-01-05', mins: 10 }, { day: '2026-01-06', mins: 16 }]), 45); // 30 + 15
+  assert.equal(TU.itemRounded([{ day: '2026-01-05', mins: 20, cat: 'Build' }, { day: '2026-01-05', mins: 10, cat: 'Research' }]), 45); // 30 + 15
+});
+
 test('dayRound: exact minutes are added per category, then each sum is rounded once', () => {
   assert.equal(TU.dayRound([]), 0);
   assert.equal(TU.dayRound([{ mins: 20, cat: 'Build' }, { mins: 20, cat: 'Build' }]), 45);

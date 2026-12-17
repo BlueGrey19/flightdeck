@@ -1132,6 +1132,8 @@ button.chip.proj:hover { background: color-mix(in srgb, var(--pc, var(--purple))
 .starter .btn { white-space: normal; text-align: left; min-width: 0; }
 .starter-x { flex: none; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-3); cursor: pointer; }
 .starter-x:hover { background: color-mix(in srgb, var(--acc) 14%, transparent); color: var(--text); }
+/* the time line and the filter chips share one row (they wrap on narrow screens) */
+.hero-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; }
 .ih-sum { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
 .ih-sum[hidden] { display: none; }
 .ih-sum b { color: var(--text); font-weight: 700; }
