@@ -135,6 +135,18 @@ test('report: an SE/Admin private project counts for their unit, an agent\'s doe
   assert.deepEqual(Object.keys(recs()), ['me/Mine']);
 });
 
+test('report: minutes are rounded like the Timesheet (per item, day and category)', async () => {
+  await startRace();
+  as('me');
+  // same day, same category: 20 + 10 = 30 -> 30; a second day: 46 -> 45; another category that day: 5 -> 15
+  for (const e of [T('t-r-1', 20), T('t-r-2', 10), { id: 't-r-3', day: '2026-01-07', mins: 46, cat: 'Build' }, { id: 't-r-4', day: '2026-01-07', mins: 5, cat: 'Research' }]) {
+    assert.equal((await api('POST', '/api/items/i-m-1/time', e)).status, 200);
+  }
+  await api('POST', '/api/projects/Mine/close');
+  await report('me');
+  assert.deepEqual(recs()['me/Mine'].hours, { me: 90 }); // exact would be 81
+});
+
 test('report: a shared project counts once for the owner\'s unit, with an agent from another unit and past hours once', async () => {
   await startRace();
   await sharedWithCat();

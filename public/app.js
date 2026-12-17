@@ -840,6 +840,7 @@
     if (!ownArchive) return;
     mergeArchive(); renderArchive();
     if (page === 'timesheet') renderTimesheet();
+    if (page === 'board') render(); // the project total counts archived time
   }
   function lostBanner() {
     var s = sharedOf(filters.project), d = s && shared[s.repo];
@@ -1174,6 +1175,12 @@
       return '<span class="ih-t">' + lab + ' <b>' + TU.fmtMins(t[i]) + '</b></span>';
     }).join(' <span class="ih-sep" aria-hidden="true">·</span> ');
   }
+  // All my time on a project's items (archived ones too), rounded like the Timesheet and the company system.
+  // Shared projects: only my own time (their items carry my sharedTime).
+  function projTotalHTML(name) {
+    var t = tsItems().reduce(function (n, x) { return x.it.project === name ? n + TU.itemRounded(x.it.time) : n; }, 0);
+    return '<span class="ih-t" title="All the time you’ve logged on this project, rounded like the Timesheet">Your time <b>' + TU.fmtMins(t) + '</b></span>';
+  }
   // Open an In-house item from a search hit: switch to the In-house view and clear the search.
   function openInHouseItem(id) {
     filters.prio = 'all'; filters.project = IN_HOUSE; filters.group = 'all';
@@ -1280,7 +1287,9 @@
       ? Crew.slotHTML(prioF, soloWho, Crew.bandMood(scoped.filter(function (i) { return (i.prio || 'medium') === prioF; }), soloWho), 38)
       : pk ? Crew.slotHTML('pilot', 'pilot', 'idle', 42, false, pk) + Crew.slotHTML('zip', 'zip', 'idle', 32, false, pk) : radarPilot();
     var sumEl = document.getElementById('ihSum');
-    sumEl.hidden = !ih; sumEl.innerHTML = ih ? ihSummaryHTML() : '';
+    var onProj = filters.project !== 'all' && !ih;
+    if (onProj && !archLoaded) loadArchive(); // archived items' time counts in the project total
+    sumEl.hidden = !ih && !onProj; sumEl.innerHTML = ih ? ihSummaryHTML() : onProj ? projTotalHTML(filters.project) : '';
     var af = activeFiltersHTML(), afEl = document.getElementById('activeFilters');
     afEl.innerHTML = af; afEl.hidden = !af;
     var done = scoped.filter(function (i) { return i.status === 'done'; }).length;
@@ -5195,6 +5204,7 @@
       mergeArchive();
       renderArchive();
       if (page === 'timesheet') renderTimesheet();
+      if (page === 'board') render(); // the project total counts archived time
       lwCheck();
       pullShared('archive', onSharedArchive);
     }).catch(function (e) {

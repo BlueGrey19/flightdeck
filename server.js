@@ -26,7 +26,7 @@ const {
   HttpError, SNIPPET_ID_RE, ITEM_ID_RE, SUBTASK_ID_RE, MAX_SUBTASKS, MAX_SNIPPET_LINKS, sanitizeSubtask,
   IN_HOUSE, lastCat, TIME_ID_RE, MAX_TIME_ENTRIES, MAX_ENTRY_MINS, DAY_OFF_KINDS, validDay, cleanIso, sanitizeTimeEntry, normalizeBoard, cleanPast, cleanSprintsId, SHARED_REPO_RE, LOGIN_RE, isSharedMember, MAX_LOG, cleanProjectColor, STAGES, STAGE_KEYS, DEFAULT_STAGE, projectStage, effectiveStage, oneLine, cleanOrder, sanitizeItem, sanitizeSnippet
 } = require('./lib/model');
-const { fmtMins, isWeekday, holidayName } = require('./public/timeutil');
+const { fmtMins, isWeekday, holidayName, itemRounded } = require('./public/timeutil');
 const { GitHubError, request, authorizeUrl, exchangeCode, refreshToken } = require('./lib/github');
 const { parseCookies, serializeCookie, createSealer } = require('./lib/session');
 const { createLocalStore } = require('./lib/store-local');
@@ -1813,7 +1813,8 @@ app.post('/api/race/report', h(async (req, res) => {
   if (!cur || cur.endedAt) return res.json({ ok: true }); // no race running: nothing counts
   const from = Date.parse(cur.from);
   const closedNow = p => !!p.closedAt && Date.parse(p.closedAt) >= from;
-  const sum = items => items.reduce((n, i) => n + (i.time || []).reduce((m, e) => m + e.mins, 0), 0);
+  // Rounded like the Timesheet and the company system: per item, day and category.
+  const sum = items => items.reduce((n, i) => n + itemRounded(i.time), 0);
   const role = roleOf(d0, me);
   const board = await req.store.getBoard();
   const found = {}; // key -> what I know about the project
