@@ -7,6 +7,7 @@ signing in with GitHub, see [GitHub setup](github-setup.md).
 - [Adding items](#adding-items)
 - [Checklists](#checklists)
 - [Time tracking](#time-tracking)
+- [Days off](#days-off)
 - [Undo](#undo)
 - [Project stages](#project-stages)
 - [Archive](#archive)
@@ -163,6 +164,23 @@ Track how long each item takes, then use the **Timesheet** page to report it.
   day's time, grouped by project, with the full title. Tap an item to see its entries,
   and **Open item** to open it. Copy and Download CSV are the icon buttons beside the project
   filter, and **Exact times** is in the **···** menu. Copy and CSV still cover the whole week.
+
+## Days off
+
+South African public holidays are built in (a holiday on a Sunday moves to the Monday). On a public holiday, and on
+your own leave or sick days, Hoot expects no 6 hours: the day adds nothing to the target, so his droplets and
+hearts don't drain for it, and the Monday popup doesn't draw him worse because of it.
+
+- **From the Timesheet:** click a weekday's header (Mon–Fri) and choose **Working day**, **Leave**, **Sick** or
+  **Public holiday (one-off)** (for a day that isn't built in, like an election day). The day gets a small tag
+  under its date and a hatched column. A built-in holiday just shows its name.
+- **From your profile:** **Days off** opens a window with your leave and sick days for the year (pick the year at
+  the top, next to the count of public holidays on weekdays). Choose your **First day off** and **Last day off** (both are
+  days off) and a kind, then **Add days off**: every weekday in between that isn't a public holiday is marked, up to 400 days. **Coming up**
+  and **Taken** list them, with consecutive days of the same kind as one row; **×** removes the row (with Undo).
+- Only weekdays can be days off. Public holidays aren't counted as leave. Only you see your days off.
+- Time still counts: if you work on a day off it shows as normal, and the Monday reminder still asks you to
+  tick it in the company system.
 
 ## Undo
 

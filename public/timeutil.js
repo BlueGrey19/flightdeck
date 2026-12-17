@@ -115,16 +115,55 @@
   var FULL_DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   function dowFull(day) { return FULL_DOW[toDate(day).getDay()]; }
 
-  // boardMins / logMins: { 'YYYY-MM-DD': mins }. Weekdays only. Target: 6h per workday up to yesterday.
+  /* ---------- Days off: South African public holidays (built in) and the user's own leave/sick/one-off holidays ---------- */
+  var HOL_CACHE = {};
+  // Anonymous Gregorian algorithm -> Easter Sunday as a Date.
+  function easter(y) {
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+      g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+      l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+      mo = Math.floor((h + l - 7 * m + 114) / 31), dy = (h + l - 7 * m + 114) % 31 + 1;
+    return new Date(y, mo - 1, dy);
+  }
+  // { 'YYYY-MM-DD': name } for a year, including the Monday (or next free day) after a holiday that falls on a Sunday.
+  function holidays(year) {
+    if (HOL_CACHE[year]) return HOL_CACHE[year];
+    var out = {}, base = [], es = easter(year), e = localDay(es);
+    [['01-01', "New Year's Day"], ['03-21', 'Human Rights Day'], ['04-27', 'Freedom Day'], ['05-01', "Workers' Day"],
+      ['06-16', 'Youth Day'], ['08-09', "National Women's Day"], ['09-24', 'Heritage Day'], ['12-16', 'Day of Reconciliation'],
+      ['12-25', 'Christmas Day'], ['12-26', 'Day of Goodwill']].forEach(function (x) { base.push([year + '-' + x[0], x[1]]); });
+    base.push([addDays(e, -2), 'Good Friday'], [addDays(e, 1), 'Family Day']);
+    base.forEach(function (x) { out[x[0]] = x[1]; });
+    base.forEach(function (x) {
+      if (toDate(x[0]).getDay() !== 0) return;
+      var d = addDays(x[0], 1);
+      while (out[d]) d = addDays(d, 1);
+      out[d] = x[1] + ' (observed)';
+    });
+    return (HOL_CACHE[year] = out);
+  }
+  function holidayName(day) { return holidays(+String(day).slice(0, 4))[day] || ''; }
+  function isWeekday(day) { var w = toDate(day).getDay(); return w >= 1 && w <= 5; }
+  // daysOff: the board's { day: 'leave'|'sick'|'holiday' }. -> { kind: 'public'|'leave'|'sick'|'holiday', name } or null.
+  function dayOff(day, daysOff) {
+    if (!isWeekday(day)) return null;
+    var n = holidayName(day), k = daysOff && daysOff[day];
+    if (n) return { kind: 'public', name: n };
+    if (k === 'leave' || k === 'sick' || k === 'holiday') return { kind: k, name: k === 'holiday' ? 'Public holiday' : k === 'leave' ? 'Leave' : 'Sick' };
+    return null;
+  }
+
+  // boardMins / logMins: { 'YYYY-MM-DD': mins }. Weekdays only. Target: 6h per workday up to yesterday,
+  // except days off (daysOff = the board's map; public holidays always), which have no target.
   // Each bar is 0..10 halves; the numerator counts every weekday Mon..today, each capped at 6h.
-  function weekHealth(today, boardMins, logMins) {
+  function weekHealth(today, boardMins, logMins, daysOff) {
     var mon = weekStart(today), n = Math.min(5, (toDate(today).getDay() + 6) % 7 + 1), target = 0, i, day;
     var out = { target: 0, board: { num: 0, halves: 10 }, log: { num: 0, halves: 10 } }, lost = { b: 0, l: 0 };
     for (i = 0; i < n; i++) {
       day = addDays(mon, i);
       var b = Math.min(boardMins[day] || 0, DAY_CAP), l = Math.min(logMins[day] || 0, DAY_CAP);
       out.board.num += b; out.log.num += l;
-      if (day < today) {
+      if (day < today && !dayOff(day, daysOff)) {
         target += DAY_CAP; lost.b += DAY_CAP - b; lost.l += DAY_CAP - l;
       }
     }
@@ -164,6 +203,7 @@
   }
 
   return {
+    holidays: holidays, holidayName: holidayName, dayOff: dayOff, isWeekday: isWeekday,
     weekHealth: weekHealth, missingLog: missingLog, dowFull: dowFull, CATS: CATS, lastCat: lastCat, catOf: catOf,
     MAX_MINS: MAX_MINS, parseDuration: parseDuration, fmtMins: fmtMins, roundUp15: roundUp15, roundQ: roundQ, dayRound: dayRound,
     toDate: toDate, localDay: localDay, weekStart: weekStart, addDays: addDays, dayLabel: dayLabel, dowShort: dowShort, fmtClock: fmtClock

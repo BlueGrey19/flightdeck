@@ -308,6 +308,14 @@
         if (b.mins) cod[b.project] = b.mins; else delete cod[b.project];
         if (Object.keys(cod).length) board.coTicks[op.k] = cod; else delete board.coTicks[op.k];
         break;
+      case 'off.set': // my days off: b.days get kind b.kind ('' clears); weekends and public holidays are skipped when setting
+        board.daysOff = Object.assign({}, board.daysOff);
+        b.days.forEach(function (d) {
+          if (!b.kind) delete board.daysOff[d];
+          else if (TU.isWeekday(d) && !TU.holidayName(d)) board.daysOff[d] = b.kind;
+        });
+        if (!Object.keys(board.daysOff).length) delete board.daysOff;
+        break;
       case 'seen.set': // I opened a shared project or the Race page (only ever moves forward, like the server)
         [board, ownBoard].forEach(function (x) { // ownBoard too, so the mark survives a rebuild of board
           if (x && b.at > ((x.seen || {})[op.k] || '')) { x.seen = Object.assign({}, x.seen); x.seen[op.k] = b.at; }
@@ -464,7 +472,7 @@
   // Time, timer, snippet-link and company-log ops are private and always stay on my own board.
   function opRepo(op) {
     var b = op.b || {}, it;
-    if (/^(time|timer|snip|co|link|seen|order)\./.test(op.t) || op.t === 'proj.add') return '';
+    if (/^(time|timer|snip|co|link|seen|order|off)\./.test(op.t) || op.t === 'proj.add') return '';
     if (op.t === 'item.add') return projRepo(b.project);
     if (op.t.indexOf('proj.') === 0) return projRepo(op.k);
     it = itemById(op.k);
@@ -2184,7 +2192,7 @@
     document.getElementById(id).innerHTML = CATS.map(function (c) { return '<option value="' + c.k + '">' + c.name + '</option>'; }).join('');
   });
   stopCat.innerHTML = TU.CATS.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
-  var SELECT_IDS = ['stCat', 'mProj', 'mStage', 'mPrio', 'mCat', 'qaProj', 'qaPrio', 'qaCat', 'sLang', 'archProj', 'archStage', 'archGrp', 'snipType', 'snipProj', 'tsProj'];
+  var SELECT_IDS = ['doYear', 'stCat', 'mProj', 'mStage', 'mPrio', 'mCat', 'qaProj', 'qaPrio', 'qaCat', 'sLang', 'archProj', 'archStage', 'archGrp', 'snipType', 'snipProj', 'tsProj'];
   SELECT_IDS.forEach(function (id) { enhanceSelect(document.getElementById(id)); });
   function syncSelects() { SELECT_IDS.forEach(function (id) { syncSelect(document.getElementById(id)); }); }
 
@@ -2722,7 +2730,8 @@
   }
   function pickDate(day) {
     var btn = dpSt.btn, f = btn.dataset.f;
-    if (f === 'add-day') timeDraft.y = day; else if (timeEdit && f === 'ed-day') timeEdit.y = day;
+    if (f === 'off-from') doFrom = day; else if (f === 'off-to') doTo = day; else if (f === 'add-day') timeDraft.y = day; else if (timeEdit && f === 'ed-day') timeEdit.y = day;
+    doErr.textContent = '';
     btn.dataset.v = day;
     btn.querySelector('.sel-val').textContent = dateLabel(day);
     btn.setAttribute('aria-label', 'Date: ' + dateLabel(day));
@@ -4195,6 +4204,8 @@
     roleEl.innerHTML = roleEl.hidden ? '' : 'Your role: <span class="role-badge">' + ROLE_NAME[myRole] + '</span>';
     document.getElementById('signOut').hidden = !gh;
     var h = acctResult ? '<p class="acct-result" role="status">' + esc(acctResult) + '</p>' : '';
+    var yc = doCounts(+todayStr().slice(0, 4));
+    h += '<div class="acct-unit"><button type="button" class="btn sm ppl-open" id="acDaysOff" aria-haspopup="dialog">Days off · ' + yc.leave + ' leave, ' + yc.sick + ' sick this year <span aria-hidden="true">›</span></button></div>';
     var se = myRole === 'se' || myRole === 'admin';
     if (unitsOn && !myRole) {
       h += '<div class="acct-unit"><h3>What’s your role?</h3><p class="psub"><b>SE</b>: you set up units and share projects with them. <b>Agent</b>: you join a unit and work in the projects your SEs share with you. You choose once.</p>' +
@@ -4267,6 +4278,7 @@
   acctBg.addEventListener('click', function (e) { if (e.target === acctBg) closeAccount(); });
   acUnitEl.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'acDaysOff') return openDaysOff();
     if (b.id === 'acPeopleOpen') { pplQ.value = ''; renderPeople(); pplBg.classList.add('open'); pplQ.focus(); return; }
     if (b.id === 'acRoleSe' || b.id === 'acRoleAgent') chooseRole(b.id === 'acRoleSe' ? 'se' : 'agent');
     else if (b.id === 'acCreate') openBuilder('create');
@@ -4282,6 +4294,102 @@
       people[r.login] = r.role; renderAccount(); renderPeople();
       toast('@' + r.login + ' is now ' + (r.role === 'se' ? 'an SE' : 'an Agent') + '.', true);
     }, function (er) { toast(unitsErr(er)); });
+  });
+
+  /* ---------- Days off window (from the profile): my leave and sick days per year, and adding a range ---------- */
+  var doBg = document.getElementById('doBg'), doYearSel = document.getElementById('doYear'), doErr = document.getElementById('doErr');
+  var doYear = 0, doKind = 'leave', doFrom = '', doTo = '';
+  var DO_KIND_NAME = { leave: 'Leave', sick: 'Sick', holiday: 'Public holiday' };
+  function doCounts(year) {
+    var c = { leave: 0, sick: 0, pub: 0 }, off = board.daysOff || {}, hol = TU.holidays(year);
+    Object.keys(off).forEach(function (d) { if (+d.slice(0, 4) === year && c[off[d]] != null) c[off[d]]++; });
+    Object.keys(hol).forEach(function (d) { if (TU.isWeekday(d)) c.pub++; });
+    return c;
+  }
+  function doNext(d) { do { d = TU.addDays(d, 1); } while (!TU.isWeekday(d) || TU.holidayName(d)); return d; } // the next working day
+  // Consecutive working days of the same kind become one row: [{ kind, days }]
+  function doGroups(days) {
+    var off = board.daysOff || {}, out = [];
+    days.forEach(function (d) {
+      var g = out[out.length - 1];
+      // a new year starts a new row: leave counts per year
+      if (g && g.kind === off[d] && doNext(g.days[g.days.length - 1]) === d && g.days[0].slice(0, 4) === d.slice(0, 4)) g.days.push(d); else out.push({ kind: off[d], days: [d] });
+    });
+    return out;
+  }
+  function doRange(a, z) {
+    if (a === z) return TU.dayLabel(a) + ' ' + a.slice(0, 4);
+    if (a.slice(0, 7) === z.slice(0, 7)) return TU.dowShort(a) + ' ' + (+a.slice(8)) + ' – ' + TU.dayLabel(z) + ' ' + z.slice(0, 4);
+    return TU.dayLabel(a) + (a.slice(0, 4) === z.slice(0, 4) ? '' : ' ' + a.slice(0, 4)) + ' – ' + TU.dayLabel(z) + ' ' + z.slice(0, 4);
+  }
+  function doRowHTML(kind, label, text, g) {
+    return '<div class="do-row"><span class="off-tag k-' + kind + '">' + esc(label) + '</span><span class="do-when">' + esc(text) + '</span>' +
+      (g ? '<button type="button" class="do-x" data-days="' + g.days.join(',') + '" data-kind="' + g.kind + '" aria-label="Remove ' + esc(label + ' ' + text) + '" title="Remove">&times;</button>' : '') + '</div>';
+  }
+  function renderDaysOff() {
+    var today = todayStr(), cy = +today.slice(0, 4), off = board.daysOff || {}, years = [cy, doYear];
+    Object.keys(off).forEach(function (d) { if (years.indexOf(+d.slice(0, 4)) < 0) years.push(+d.slice(0, 4)); });
+    years = years.filter(function (y, i) { return years.indexOf(y) === i; }).sort();
+    setOptions(doYearSel, years.map(function (y) { return { v: String(y), t: String(y) }; }), String(doYear));
+    var c = doCounts(doYear);
+    document.getElementById('doStats').innerHTML = [[c.leave, 'Leave days'], [c.sick, 'Sick days'], [c.pub, 'Public holidays on weekdays']].map(function (x) {
+      return '<div class="do-stat"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>';
+    }).join('');
+    var days = Object.keys(off).sort(), horizon = TU.addDays(today, 60), up = [];
+    doGroups(days.filter(function (d) { return d > today; })).forEach(function (g) {
+      up.push({ at: g.days[0], html: doRowHTML(g.kind, DO_KIND_NAME[g.kind], doRange(g.days[0], g.days[g.days.length - 1]) + (g.days.length > 1 ? ' · ' + g.days.length + ' days' : ''), g) });
+    });
+    [cy, cy + 1].forEach(function (y) {
+      var hol = TU.holidays(y);
+      Object.keys(hol).forEach(function (d) { if (d >= today && d <= horizon) up.push({ at: d, html: doRowHTML('public', 'Holiday', TU.dayLabel(d) + ' ' + d.slice(0, 4) + ' · ' + hol[d]) }); });
+    });
+    up.sort(function (a, b) { return a.at.localeCompare(b.at); });
+    document.getElementById('doUp').innerHTML = up.length ? up.map(function (x) { return x.html; }).join('') : '<p class="do-none">Nothing coming up.</p>';
+    var taken = doGroups(days.filter(function (d) { return d <= today && +d.slice(0, 4) === doYear; }));
+    document.getElementById('doTaken').innerHTML = taken.length ? taken.map(function (g) {
+      return doRowHTML(g.kind, DO_KIND_NAME[g.kind], doRange(g.days[0], g.days[g.days.length - 1]) + (g.days.length > 1 ? ' · ' + g.days.length + ' days' : ''), g);
+    }).join('') : '<p class="do-none">None yet.</p>';
+    document.getElementById('doTakenH').textContent = 'Taken in ' + doYear;
+  }
+  function openDaysOff() {
+    doYear = +todayStr().slice(0, 4); doKind = 'leave'; doFrom = doTo = todayStr(); doErr.textContent = '';
+    document.getElementById('doFromWrap').innerHTML = dateBtnHTML('off-from', doFrom);
+    document.getElementById('doToWrap').innerHTML = dateBtnHTML('off-to', doTo);
+    Array.prototype.forEach.call(document.querySelectorAll('#doKind button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === doKind)); });
+    renderDaysOff();
+    doBg.classList.add('open');
+    document.getElementById('doFromWrap').firstChild.focus();
+  }
+  function closeDaysOff() { doBg.classList.remove('open'); }
+  document.getElementById('doX').addEventListener('click', closeDaysOff);
+  doBg.addEventListener('click', function (e) { if (e.target === doBg) closeDaysOff(); });
+  doYearSel.addEventListener('change', function () { doYear = +doYearSel.value; renderDaysOff(); });
+  doBg.addEventListener('click', function (e) {
+    var dbtn = e.target.closest('.te-date');
+    if (dbtn) { if (dpSt && dpSt.btn === dbtn) closeDate(true); else openDate(dbtn); return; }
+    var kb = e.target.closest('#doKind button');
+    if (kb) {
+      doKind = kb.dataset.k;
+      Array.prototype.forEach.call(kb.parentNode.children, function (b) { b.setAttribute('aria-pressed', String(b === kb)); });
+      return;
+    }
+    var x = e.target.closest('.do-x');
+    if (x) {
+      var days = x.dataset.days.split(','), kind = x.dataset.kind;
+      setDaysOff(days, '');
+      toast('Removed ' + plural(days.length, 'day', 'days') + ' of ' + DO_KIND_NAME[kind].toLowerCase(), false, function () { setDaysOff(days, kind); });
+      return;
+    }
+    if (!e.target.closest('#doAdd')) return;
+    if (doTo < doFrom) { doErr.textContent = 'The end date is before the start date.'; return; }
+    var list = [];
+    for (var d = doFrom; d <= doTo && list.length <= 400; d = TU.addDays(d, 1)) if (TU.isWeekday(d) && !TU.holidayName(d)) list.push(d);
+    if (!list.length) { doErr.textContent = 'There are no working days in that range.'; return; }
+    if (list.length > 400) { doErr.textContent = 'That’s more than 400 days. Add it in smaller parts.'; return; }
+    doErr.textContent = '';
+    doYear = +doFrom.slice(0, 4);
+    setDaysOff(list, doKind);
+    toast('Added ' + plural(list.length, 'day', 'days') + ' of ' + DO_KIND_NAME[doKind].toLowerCase(), true);
   });
   document.getElementById('ucSe').addEventListener('click', function () { chooseRole('se'); });
   document.getElementById('ucAgent').addEventListener('click', function () { chooseRole('agent'); });
@@ -5485,6 +5593,11 @@
     });
     return m;
   }
+  function setDaysOff(days, kind) {
+    change({ t: 'off.set', m: 'PUT', u: '/api/days-off', b: { days: days, kind: kind }, k: days[0], label: 'Days off' });
+    if (acctBg.classList.contains('open')) renderAccount();
+    if (doBg.classList.contains('open')) renderDaysOff();
+  }
   function coTick(day, project, mins) {
     change({ t: 'co.tick', m: 'PUT', u: '/api/co-ticks/' + day, b: { project: project, mins: mins }, k: day, label: 'Company system tick' });
   }
@@ -5507,6 +5620,8 @@
       '><input type="checkbox" class="ts-tick-in" data-day="' + day + '" data-project="' + esc(g.project) + '"' + (t ? ' checked' : '') +
       ' aria-label="' + esc(g.project) + ' ' + TU.dowFull(day) + ' logged in company system"><span aria-hidden="true">Logged</span></label>' : '';
   }
+  function tsOffCls(day) { var o = TU.dayOff(day, board.daysOff); return o ? ' ts-off ts-off-' + o.kind : ''; }
+  function tsOffAttr(day) { var c = tsOffCls(day); return c ? ' class="' + c.trim() + '"' : ''; }
   function tsCell(v) { return v ? TU.fmtMins(v) : '<span class="ts-nil" aria-label="nothing">–</span>'; }
 
   /* Hoot's patch fills the gap between the title and the bars when the header is wide (Crew.patchWide), else sits under the title at 200px.
@@ -5536,15 +5651,16 @@
       esc(document.getElementById('tsRange').textContent) + ' · ' + tsMinsOr(d.week) + '</span></button>' +
       '<button type="button" class="tsp-ib" data-tsp="next" aria-label="Next week">' + ICON.chevr + '</button></div>' +
       '<div class="tsp-days" role="group" aria-label="Day">';
-    function chip(label, mins, i, isToday) {
-      return '<button type="button" class="tsp-day' + (isToday ? ' today' : '') + '" data-day="' + i + '" aria-pressed="' + (sel === i) + '"><span>' + label + '</span><b>' + tsMinsOr(mins).replace(' ', '') + '</b></button>';
+    function chip(label, mins, i, isToday, off) {
+      return '<button type="button" class="tsp-day' + (isToday ? ' today' : '') + (off ? ' ts-off ts-off-' + off.kind : '') + '" data-day="' + i + '" aria-pressed="' + (sel === i) + '"' +
+        (off ? ' title="' + esc(off.name) + '"' : '') + '><span>' + label + '</span><b>' + tsMinsOr(mins).replace(' ', '') + '</b>' + (off ? '<i class="tsp-off">Off</i>' : '') + '</button>';
     }
-    d.days.forEach(function (day, i) { h += chip(TU.dowShort(day), d.dayTotals[i], i, day === today); });
+    d.days.forEach(function (day, i) { h += chip(TU.dowShort(day), d.dayTotals[i], i, day === today, TU.dayOff(day, board.daysOff)); });
     return h + chip('Week', d.week, 7) + '</div>';
   }
   function tsPhListHTML(d, today, sel) {
     var wk = sel === 7, day = d.days[sel], any = false;
-    var h = '<div class="tsp-list"><p class="tsp-head"><b>' + (wk ? 'Whole week' : (day === today ? 'Today · ' : '') + TU.dayLabel(day)) + '</b><span>' +
+    var h = '<div class="tsp-list"><p class="tsp-head"><b>' + (wk ? 'Whole week' : (day === today ? 'Today · ' : '') + TU.dayLabel(day) + (TU.dayOff(day, board.daysOff) ? ' · ' + esc(TU.dayOff(day, board.daysOff).name) : '')) + '</b><span>' +
       (tsExact ? 'Exact times' : 'Rounded to 15 min') + '</span></p>';
     d.groups.forEach(function (g) {
       var gt = wk ? g.total : g.cells[sel]; if (!gt) return;
@@ -5586,7 +5702,7 @@
     // Hoot looks after the Timesheet
     var longRun = !!board.timer && timerMins(board.timer, Date.now()) > LONG_RUN_MINS;
     lwBanner();
-    var hl = TU.weekHealth(today, tsBoardMins(), coMins());
+    var hl = TU.weekHealth(today, tsBoardMins(), coMins(), board.daysOff);
     document.getElementById('tsHealth').innerHTML = Crew.enabled() ? tsHealthHTML(hl) : '';
     hootMood = Crew.timesheetMood(hl, longRun);
     renderHoot();
@@ -5602,7 +5718,10 @@
     h += '<div class="ts-scroll" tabindex="0" role="region" aria-label="Timesheet, ' + esc(document.getElementById('tsRange').textContent) + '"><table class="ts-table"><thead><tr><th scope="col" class="ts-name">Item</th>';
     d.cols.forEach(function (di) {
       var day = d.days[di];
-      h += '<th scope="col" class="ts-day' + (day === today ? ' today' : '') + '"><span class="ts-dow">' + TU.dowShort(day) + '</span><span class="ts-dnum">' + (+day.slice(8)) + '</span></th>';
+      var off = TU.dayOff(day, board.daysOff), inner = '<span class="ts-dow">' + TU.dowShort(day) + '</span><span class="ts-dnum">' + (+day.slice(8)) + '</span>' +
+        (off ? '<span class="ts-tag" title="' + esc(off.name) + '">' + esc(off.name) + '</span>' : '');
+      h += '<th scope="col" class="ts-day' + (day === today ? ' today' : '') + tsOffCls(day) + '">' + (TU.isWeekday(day)
+        ? '<button type="button" class="ts-dh" data-day="' + day + '" aria-haspopup="true" aria-expanded="false" title="Mark as a day off">' + inner + '</button>' : inner) + '</th>';
     });
     h += '<th scope="col" class="ts-tot">Total</th></tr></thead><tbody>';
     d.groups.forEach(function (g) {
@@ -5614,19 +5733,19 @@
           (r.archived ? '<span class="uf-tag" title="This item is in the Archive">Archived</span>' : '') + '</th>';
         d.cols.forEach(function (di) {
           var v = r.cells[di];
-          h += '<td>' + (v ? '<button type="button" class="ts-cell" data-id="' + esc(r.it.id) + '" data-di="' + di + '" aria-haspopup="true" aria-expanded="false" title="Show the entries">' + TU.fmtMins(v) + '</button>' : tsCell(0)) + '</td>';
+          h += '<td' + tsOffAttr(d.days[di]) + '>' + (v ? '<button type="button" class="ts-cell" data-id="' + esc(r.it.id) + '" data-di="' + di + '" aria-haspopup="true" aria-expanded="false" title="Show the entries">' + TU.fmtMins(v) + '</button>' : tsCell(0)) + '</td>';
         });
         h += '<td class="ts-tot">' + TU.fmtMins(r.total) + '</td></tr>';
       });
       h += '<tr class="ts-ptot"><th scope="row" class="ts-name"><span class="ts-pname"' + pc + '>' + esc(g.project) + ' total</span></th>';
       d.cols.forEach(function (di) {
         var v = g.cells[di];
-        h += '<td>' + tsTickHTML(g, di, d.days[di]) + (v ? TU.fmtMins(v) : '') + '</td>';
+        h += '<td' + tsOffAttr(d.days[di]) + '>' + tsTickHTML(g, di, d.days[di]) + (v ? TU.fmtMins(v) : '') + '</td>';
       });
       h += '<td class="ts-tot">' + TU.fmtMins(g.total) + '</td></tr>';
     });
     h += '</tbody><tfoot><tr><th scope="row" class="ts-name">Total</th>';
-    d.cols.forEach(function (di) { var v = d.dayTotals[di]; h += '<td>' + (v ? TU.fmtMins(v) : '') + '</td>'; });
+    d.cols.forEach(function (di) { var v = d.dayTotals[di]; h += '<td' + tsOffAttr(d.days[di]) + '>' + (v ? TU.fmtMins(v) : '') + '</td>'; });
     h += '<td class="ts-tot">' + TU.fmtMins(d.week) + '</td></tr></tfoot></table></div>';
     tsBodyEl.innerHTML = h + tsPhListHTML(d, today, sel);
   }
@@ -5640,7 +5759,7 @@
   function lwMissing() { return TU.missingLog(lwMon(), tsItems().map(function (x) { return x.it; }), board.coTicks); }
   // How last week ended: its Saturday makes all five workdays count. Happy or idle can't be right with time still unticked.
   function lwMood() {
-    var m = Crew.timesheetMood(TU.weekHealth(TU.addDays(lwMon(), 5), tsBoardMins(), coMins()), false);
+    var m = Crew.timesheetMood(TU.weekHealth(TU.addDays(lwMon(), 5), tsBoardMins(), coMins(), board.daysOff), false);
     return m === 'happy' || m === 'idle' ? 'worried' : m;
   }
   function lwBanner() {
@@ -5703,6 +5822,19 @@
   });
 
   tsBodyEl.addEventListener('click', function (e) {
+    var dh = e.target.closest('.ts-dh');
+    if (dh) {
+      if (popAnchor === dh) return closePop(true);
+      var day = dh.dataset.day, off = TU.dayOff(day, board.daysOff), html = '<p class="pop-label">' + esc(TU.dayLabel(day)) + '</p>';
+      if (off && off.kind === 'public') html += '<p class="pop-hint"><b>' + esc(off.name) + '.</b> Public holiday: no 6h target. Time you log here still counts.</p>';
+      else {
+        html += [['', 'Working day', ''], ['leave', 'Leave', 'var(--st-doing)'], ['sick', 'Sick', 'var(--orange)'], ['holiday', 'Public holiday (one-off)', 'var(--med)']].map(function (o) {
+          return '<button role="menuitemradio" data-k="' + o[0] + '" aria-checked="' + ((off ? off.kind : '') === o[0]) + '">' + (o[2] ? '<span class="pd" style="--c:' + o[2] + '"></span>' : '') + o[1] + '</button>';
+        }).join('') + '<hr><p class="pop-hint">For a longer break, use Days off in your profile.</p>';
+      }
+      openPop(dh, html, function (v) { if (v.k != null) setDaysOff([day], v.k); });
+      return;
+    }
     var cell = e.target.closest('.ts-cell');
     if (cell) {
       if (popAnchor === cell) return closePop(true);
@@ -5779,6 +5911,7 @@
       if (ujBg.classList.contains('open')) return closeJoin();
       if (ubBg.classList.contains('open')) return closeBuilder();
       if (shareBg.classList.contains('open')) return closeShare();
+      if (doBg.classList.contains('open')) return closeDaysOff();
       if (pplBg.classList.contains('open')) return closePeople();
       if (acctBg.classList.contains('open')) return closeAccount();
       if (invBg.classList.contains('open')) return invBg.classList.remove('open');

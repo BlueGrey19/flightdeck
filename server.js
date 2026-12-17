@@ -24,9 +24,9 @@ if (process.env.TRIAGE_NO_DOTENV !== '1') require('./lib/env').loadEnv(path.join
 
 const {
   HttpError, SNIPPET_ID_RE, ITEM_ID_RE, SUBTASK_ID_RE, MAX_SUBTASKS, MAX_SNIPPET_LINKS, sanitizeSubtask,
-  IN_HOUSE, lastCat, TIME_ID_RE, MAX_TIME_ENTRIES, MAX_ENTRY_MINS, validDay, cleanIso, sanitizeTimeEntry, normalizeBoard, cleanPast, cleanSprintsId, SHARED_REPO_RE, LOGIN_RE, isSharedMember, MAX_LOG, cleanProjectColor, STAGES, STAGE_KEYS, DEFAULT_STAGE, projectStage, effectiveStage, oneLine, cleanOrder, sanitizeItem, sanitizeSnippet
+  IN_HOUSE, lastCat, TIME_ID_RE, MAX_TIME_ENTRIES, MAX_ENTRY_MINS, DAY_OFF_KINDS, validDay, cleanIso, sanitizeTimeEntry, normalizeBoard, cleanPast, cleanSprintsId, SHARED_REPO_RE, LOGIN_RE, isSharedMember, MAX_LOG, cleanProjectColor, STAGES, STAGE_KEYS, DEFAULT_STAGE, projectStage, effectiveStage, oneLine, cleanOrder, sanitizeItem, sanitizeSnippet
 } = require('./lib/model');
-const { fmtMins } = require('./public/timeutil');
+const { fmtMins, isWeekday, holidayName } = require('./public/timeutil');
 const { GitHubError, request, authorizeUrl, exchangeCode, refreshToken } = require('./lib/github');
 const { parseCookies, serializeCookie, createSealer } = require('./lib/session');
 const { createLocalStore } = require('./lib/store-local');
@@ -921,6 +921,26 @@ app.put('/api/co-ticks/:day', h(async (req, res) => {
     if (mins) d[project] = mins; else delete d[project];
     if (Object.keys(d).length) b.coTicks[day] = d; else delete b.coTicks[day];
   }, () => 'Company system ' + day + ' ' + project + ': ' + (mins ? fmtMins(mins) : 'unticked'));
+  res.json({ ok: true });
+}));
+
+// My own leave, sick days and one-off public holidays (Timesheet: no 6h target). kind '' clears the listed days.
+// Weekends and built-in public holidays are skipped when setting.
+app.put('/api/days-off', h(async (req, res) => {
+  const body = req.body || {}, kind = body.kind;
+  const days = Array.isArray(body.days) ? body.days : [];
+  if (!days.length || days.length > 400 || !days.every(d => typeof d === 'string' && validDay(d)) || (kind !== '' && !DAY_OFF_KINDS.includes(kind))) {
+    throw new HttpError(400, 'Give 1 to 400 valid dates and a kind (leave, sick, holiday, or empty to clear).');
+  }
+  const n = new Set(days.filter(d => !kind || (isWeekday(d) && !holidayName(d)))).size;
+  await req.store.mutateBoard(b => {
+    const off = b.daysOff && typeof b.daysOff === 'object' ? b.daysOff : (b.daysOff = {});
+    days.forEach(d => {
+      if (!kind) delete off[d];
+      else if (isWeekday(d) && !holidayName(d)) off[d] = kind;
+    });
+    if (!Object.keys(off).length) delete b.daysOff;
+  }, () => 'Days off: ' + (kind ? n + ' day' + (n === 1 ? '' : 's') + ' ' + kind : 'cleared ' + n + ' day' + (n === 1 ? '' : 's')));
   res.json({ ok: true });
 }));
 

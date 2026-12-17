@@ -540,6 +540,36 @@
     <ul class="plist ppl" id="acPeople"></ul>
   </div>
 </div>
+<!-- Days off (opened from the profile) -->
+<div class="modal-bg" id="doBg">
+  <div class="modal do-win" role="dialog" aria-modal="true" aria-labelledby="doTitle">
+    <div class="acct-head">
+      <h2 id="doTitle">Days off</h2>
+      <button type="button" class="btn sm icon" id="doX" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="do-top">
+      <div class="do-stats" id="doStats"></div>
+      <select id="doYear" aria-label="Year" data-btn="sel-te"></select>
+    </div>
+    <p class="psub do-note">Weekdays only. Public holidays aren't counted as leave. Only you see this.</p>
+    <h3 class="do-h">Add days off</h3>
+    <div class="do-add">
+      <div class="do-fld"><span>First day off</span><span id="doFromWrap"></span></div>
+      <div class="do-fld"><span>Last day off</span><span id="doToWrap"></span></div>
+      <div class="seg-toggle" id="doKind" role="group" aria-label="Kind of day off">
+        <button type="button" data-k="leave" aria-pressed="true">Leave</button>
+        <button type="button" data-k="sick" aria-pressed="false">Sick</button>
+        <button type="button" data-k="holiday" aria-pressed="false">Public holiday</button>
+      </div>
+      <button type="button" class="btn primary" id="doAdd">Add days off</button>
+    </div>
+    <p class="merr" id="doErr" role="alert"></p>
+    <h3 class="do-h">Coming up</h3>
+    <div id="doUp"></div>
+    <h3 class="do-h" id="doTakenH">Taken this year</h3>
+    <div id="doTaken"></div>
+  </div>
+</div>
 <!-- Unit builder: create a unit or change its character -->
 <div class="modal-bg" id="ubBg">
   <div class="modal ub" role="dialog" aria-modal="true" aria-labelledby="ubTitle">
