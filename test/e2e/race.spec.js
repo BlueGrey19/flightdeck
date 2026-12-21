@@ -168,6 +168,14 @@ test.describe('race', () => {
     await page.click('[data-race="start"]');
     await page.waitForSelector('.rc-lane');
     ok(await page.locator('[data-race="ask"]').textContent() === 'End race', 'now running');
+    // ended with nobody scoring: the confirm says so, and nobody gets a badge
+    await page.click('[data-race="ask"]');
+    ok(/now\? Nobody has scored yet, so no badges will be given\./.test(await page.textContent('.rc-confirm')), 'confirm card says no badges');
+    await page.click('.rc-confirm [data-race="end"]');
+    await page.waitForSelector('.pd-scene');
+    ok(/Nobody scored/.test(await page.textContent('#raceSub')), 'nobody scored');
+    ok(await page.locator('.pd-bdg').count() === 0 && await page.locator('.pd-block.empty').count() === 3, 'empty podium, no badges');
+    ok(!readJ(path.join(app.dataDir, 'units.json')).units[0].badges, 'no badge stored');
     done();
   });
 

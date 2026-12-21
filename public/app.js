@@ -6079,7 +6079,7 @@
     if (raceAsk && st !== 'none') {
       var end = st === 'running';
       return '<div class="rc-confirm" role="alertdialog" aria-label="' + (end ? 'Confirm ending the race' : 'Confirm starting a new race') + '"><p>' +
-        (end ? '<strong>End ' + esc(name) + ' now?</strong> Badges go to the top 3.' : '<strong>Start a new race?</strong> The podium will be cleared from this page.') +
+        (end ? '<strong>End ' + esc(name) + ' now?</strong> ' + (d.units.some(function (u) { return u.points > 0; }) ? 'Badges go to the top 3.' : 'Nobody has scored yet, so no badges will be given.') : '<strong>Start a new race?</strong> The podium will be cleared from this page.') +
         '</p><div><button type="button" class="btn sm" data-race="cancel"' + (raceBusy ? ' disabled' : '') + '>Cancel</button><button type="button" class="btn primary sm" data-race="' + (end ? 'end' : 'start') + '"' + (raceBusy ? ' disabled' : '') + '>' + (end ? 'End race' : 'Start race') + '</button></div></div>';
     }
     return st === 'running' ? '<button type="button" class="btn sm" data-race="ask" title="Ends the race and opens the podium">End race</button>'
