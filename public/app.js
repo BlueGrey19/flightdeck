@@ -161,6 +161,7 @@
     } catch (_) {}
   }
   var showingCopy = false;      // on screen is the saved copy, not the latest from the server
+  var boardWeek = null;         // the week the board was last read from the server
 
   /* ==========================================================
    * Sync queue
@@ -886,6 +887,7 @@
       writeCache('board', b); // the raw own board only
       setOwnBoard(b); // merges shared projects and re-applies changes not saved yet
       boardLoaded = true;
+      boardWeek = TU.weekStart(new Date());
       if (fresh) onSharedBoard(); // the shared boards were just read: seen marks, open Settings and Documents follow them
       else pullShared('board', onSharedBoard); // after rendering: don't hold the own board back
       if (showingCopy) {
@@ -5793,7 +5795,8 @@
   // Once per week, after the board and the archive (its time counts) are in, and not on top of another window or the sign-in screen.
   function lwCheck() {
     var wk = TU.weekStart(new Date());
-    if (!boardLoaded || lwOpen || pref(LW_KEY, '') === wk) return;
+    // Only on a board read from the server this week: the saved copy, or one read last week, may be missing ticks made since.
+    if (!boardLoaded || showingCopy || boardWeek !== wk || lwOpen || pref(LW_KEY, '') === wk) return;
     if (!archive) { if (!archLoaded && !lwTried) { lwTried = true; loadArchive(); } return; }
     if (appEl.classList.contains('gated') || document.querySelector('.modal-bg.open')) return;
     setPref(LW_KEY, wk);
