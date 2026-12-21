@@ -66,9 +66,12 @@ test('sidebar search', async ({ browser, app }, testInfo) => {
   await page.click('#navTimesheet');
   await page.goto(page.url().split('#')[0]); await page.waitForSelector('#timesheetView:not([hidden])');
   ok(await page.locator('#navTimesheet[aria-current="page"]').count() === 1, 'a reload reopens the Timesheet');
+  // The app saves the screen on every redraw: let its background loads finish first, or one overwrites the value set here.
+  await page.waitForLoadState('networkidle');
   await page.evaluate(() => localStorage.setItem('tb-last-view', JSON.stringify({ page: 'board', prio: 'all', project: 'Gone' })));
   await page.goto(page.url().split('#')[0]); await page.waitForSelector('#board .card');
   ok(await page.locator('#navBoard[aria-current="page"]').count() === 1, 'a saved project that is gone falls back to Board');
+  await page.waitForLoadState('networkidle');
   await page.evaluate(() => localStorage.setItem('tb-last-view', JSON.stringify({ page: 'race-is-off', prio: 'all', project: 'all' })));
   await page.reload(); await page.waitForSelector('#board .card');
   ok(await page.locator('#navBoard[aria-current="page"]').count() === 1, 'a saved page that is not available falls back to Board');

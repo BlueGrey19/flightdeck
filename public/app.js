@@ -179,6 +179,8 @@
   var syncMode = 'local';       // 'local' | 'github'
   var syncState = 'ok';         // 'ok' | 'saving' | 'pending' | 'offline'
   var flushing = false, retryT = null, retryDelay = 0, syncPaused = false;
+  var saves = 0; // counts saved changes, so a shared board read that started before a save can be ignored
+  var sharedSaved = false; // a shared project change was saved: loadBoard reads the shared boards before merging
   var failing = false;          // saves are currently failing (label shows it; toasts once)
   var snipsTouched = false;     // a snippet change was sent: reload the library after
   var archTouched = false;      // an archive change was sent: reload the archive after
@@ -594,6 +596,8 @@
       if (isSnipOp(op)) snipsTouched = true;
       if (isArchOp(op)) archTouched = true;
       if (op.t === 'proj.close') raceStale = true;
+      saves++;
+      if (/^\/api\/s\//.test(op.u)) sharedSaved = true;
       readQueue();
       queue = queue.filter(function (x) { return x.id !== op.id; });
       writeQueue();
@@ -815,7 +819,10 @@
     var list = (ownBoard && ownBoard.shared) || [];
     return Promise.all(list.map(function (s) {
       var d = shared[s.repo] || (shared[s.repo] = {});
+      var seq = d['seq' + what] = (d['seq' + what] || 0) + 1, at = saves;
       return api('GET', '/api/s/' + s.repo + '/' + what).then(function (b) {
+        // Out of date: a newer read was sent, or (boards) a change was saved meanwhile: loadBoard after the save reads it again.
+        if (seq !== d['seq' + what] || (what === 'board' && at !== saves)) return false;
         var changed = d.lost || JSON.stringify(b) !== JSON.stringify(d[what]);
         d[what] = b; d.lost = false;
         writeCache((what === 'board' ? 'shared:' : 'shared-arch:') + s.repo, b);
@@ -871,11 +878,16 @@
       var saved = readCache('board');
       if (saved) { setOwnBoard(saved); boardLoaded = true; goOffline(); render(); }
     }
+    // Just saved a shared project change: read the shared boards first, or merging their old copy would hide it for a moment.
+    var fresh = sharedSaved; sharedSaved = false;
     return api('GET', '/api/board').then(function (b) {
+      return fresh ? pullShared('board', function () {}).then(function () { return b; }) : b;
+    }).then(function (b) {
       writeCache('board', b); // the raw own board only
       setOwnBoard(b); // merges shared projects and re-applies changes not saved yet
       boardLoaded = true;
-      pullShared('board', onSharedBoard); // after rendering: don't hold the own board back
+      if (fresh) onSharedBoard(); // the shared boards were just read: seen marks, open Settings and Documents follow them
+      else pullShared('board', onSharedBoard); // after rendering: don't hold the own board back
       if (showingCopy) {
         showingCopy = false;
         loadSnippets(); // the library may be the saved copy too
