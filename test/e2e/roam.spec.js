@@ -112,6 +112,70 @@ test.describe('roam', () => {
     done();
   });
 
+  test('tap it for a heart; caught peeking, it startles instead', async ({ browser, app }, testInfo) => {
+    const { ok, done } = checks(testInfo);
+    inUnit(app);
+    const page = await open(browser, app, ok, { roam: true });
+    await page.locator('.roamer svg.uchar').waitFor();
+    await page.evaluate(() => { Roam.PACE = 100; }); // holds still for the tap
+    await actIs(page, ['rest']);
+    const p = await where(page);
+    await page.mouse.click(p.x, p.y - 12);
+    await actIs(page, ['pet'], 3000);
+    ok(await page.locator('.roamer .roam-heart').count() === 1, 'a heart when petted');
+    ok(!(await page.locator('.roamer').getAttribute('class')).includes('under'), 'does not fade while it reacts');
+    await actIs(page, ['rest']);
+    ok(true, 'then rests again');
+
+    await page.evaluate(() => { Roam.PACE = 1; Roam.play('hide'); });
+    await actIs(page, ['peek'], 60000);
+    const eyes = await page.locator('.roamer').evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 4 }; });
+    await page.mouse.click(eyes.x, eyes.y);
+    await actIs(page, ['caught'], 3000);
+    ok(await page.locator('.roamer .bd-al').count() === 1, 'startled: the "!" pose');
+    ok(await page.locator('.roamer .roam-heart').count() === 0, 'no heart when caught');
+    await actIs(page, ['rest']);
+    ok(await page.locator('.roamer').evaluate(e => e.style.clipPath) === '', 'popped up out of hiding');
+    done();
+  });
+
+  test('naps when you are away, wakes when you are back', async ({ browser, app }, testInfo) => {
+    const { ok, done } = checks(testInfo);
+    inUnit(app);
+    const page = await open(browser, app, ok, { roam: true });
+    await page.locator('.roamer svg.uchar').waitFor();
+    await page.evaluate(() => { Roam.NAP = 300; }); // no input for 0.3s counts as away
+    await actIs(page, ['nap']);
+    ok(await page.locator('.roamer .roam-z').count() === 1, 'a z while it sleeps');
+    await page.mouse.move(400, 300);
+    await actIs(page, ['wake'], 3000);
+    ok(await page.locator('.roamer .roam-z').count() === 0, 'the z goes when it wakes');
+    done();
+  });
+
+  test('visits Hoot on the Timesheet and they swap a heart', async ({ browser, app }, testInfo) => {
+    const { ok, done } = checks(testInfo);
+    inUnit(app);
+    const page = await open(browser, app, ok, { roam: true });
+    await page.click('#navTimesheet');
+    await page.locator('#tsHoot .hoot-walker').waitFor();
+    await page.locator('.roamer svg.uchar').waitFor();
+    for (let i = 0; i < 8; i++) { // he may be up his tree just now
+      await page.evaluate(() => Roam.play('visit'));
+      if (await act(page) === 'visit') break;
+      await page.waitForTimeout(1500);
+    }
+    await actIs(page, ['greet'], 30000);
+    const r = await where(page);
+    const h = await page.locator('#tsHoot .hoot-walker').boundingBox();
+    ok(Math.abs(r.y - (h.y + h.height)) <= 2, 'standing on the patch floor with him: ' + JSON.stringify(r) + ' hoot ' + JSON.stringify(h));
+    ok(Math.abs(r.x - (h.x + h.width / 2)) <= h.width, 'beside him');
+    ok(await page.locator('.roamer .roam-heart').count() === 1, 'its heart');
+    await page.locator('.roam-hoot-heart .roam-heart').waitFor({ timeout: 3000 });
+    ok(true, 'and his back');
+    done();
+  });
+
   test('only for unit members, only with the crew showing', async ({ browser, app }, testInfo) => {
     const { ok, done } = checks(testInfo);
     // no unit: no switch, and a saved "on" does nothing

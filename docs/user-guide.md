@@ -367,9 +367,12 @@ Small pixel-art characters keep you company. They are decoration only and never 
 - **Roam:** if you're in a unit, **Preferences** also has a **Roam** switch, under Show crew. Turn it on and
   your unit's character leaves Hoot's patch and wanders around the app instead, on every page. It walks along
   the tops of panels and columns and hops between them, sits and looks around, and now and then plays hide
-  and seek: it ducks behind something, peeks out, then comes over to your pointer with a heart. It keeps
-  still while you type or a dialog is open, never takes your clicks (click straight through it), and fades
-  while your pointer is over it. Only you see it. It's remembered per person in this browser, and it needs
+  and seek: it ducks behind something, peeks out, then comes over to your pointer with a heart. Tap it for a
+  heart of its own; catch it peeking and it jumps with a startled "!" instead. Leave the app alone for ten
+  minutes and it naps where it is, then wakes and stretches when you're back. On the Timesheet it now and
+  then hops into Hoot's patch to visit him, and they swap a heart. It keeps still while you type or a dialog
+  is open, never takes your clicks (click straight through it, and a tap on a button under it is just a
+  click), and fades while your pointer is over it. Only you see it. It's remembered per person in this browser, and it needs
   **Show crew** on. With reduced motion it sits still at the bottom of the window.
 - **Reduced motion:** if your device is set to reduce motion, nothing moves at all, including the blinking.
 
