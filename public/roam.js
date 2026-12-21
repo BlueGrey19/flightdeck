@@ -1,16 +1,18 @@
 /* Roam: with the Roam setting on, your unit's character leaves its spot by Hoot and wanders the app.
  * It walks along the tops of the page's panels and cards and hops between them, rests (stands, sits,
  * looks around), plays hide and seek (ducks behind a panel, peeks out, then comes over to the pointer
- * with a heart) and keeps still while you type or a dialog is open. It never gets in the way: the
- * layer ignores the pointer, only stops where nothing is to read or press, and fades while the
- * pointer is over it. Plain script: exposes window.Roam, and module.exports for Node tests. */
+ * with a heart) and keeps still while you type or a dialog is open. Tap it for a heart (caught peeking,
+ * it startles instead); left alone for a while it naps; on the Timesheet it now and then visits Hoot.
+ * It never gets in the way: the layer ignores the pointer (taps are read from the page's own
+ * pointerdowns), only stops where nothing is to read or press, and fades while the pointer is over it.
+ * Plain script: exposes window.Roam, and module.exports for Node tests. */
 (function () {
   'use strict';
 
   var S = 32;     // the sprite's box in px: 2px per art pixel
   var WALK = 50;  // px per second
   var FALL = 2600; // px per second squared
-  var Roam = { SIZE: S, PACE: 1 }; // PACE scales the rests and waits (tests shorten it)
+  var Roam = { SIZE: S, PACE: 1, NAP: 600000 }; // PACE scales the rests and waits, NAP: ms without input before it naps (tests shorten both)
 
   /* ---------- planning (pure) ---------- */
 
@@ -48,6 +50,11 @@
   var LEDGES = '.hero, .band, .card, .hoot-patch, .arch-row, .ts-scroll, .rc-panel, .rc-lane, .lib-list, .lib-detail';
   var BUSY = 'a, button, input, select, textarea, label, summary, [role="button"], [role="switch"], [tabindex], [contenteditable], svg, img, canvas, video, iframe, .modal-bg';
   var EDIT = 'input, textarea, select, [contenteditable]';
+  var CLICK = 'a, button, input, select, textarea, label, summary, [role="button"], [role="switch"], [tabindex], [contenteditable]';
+  var ZED = '<svg viewBox="0 0 4 4" aria-hidden="true" style="width:8px;height:8px;display:block;stroke:none;shape-rendering:crispEdges">' +
+    ['XXXX', '..X.', '.X..', 'XXXX'].map(function (r, y) {
+      return r.split('').map(function (c, x) { return c === 'X' ? '<rect x="' + x + '" y="' + y + '" width="1.03" height="1.03" style="fill:var(--zz,#8a8fab)"/>' : ''; }).join('');
+    }).join('') + '</svg>';
   var HEART = '<svg viewBox="0 0 7 6" aria-hidden="true" style="width:14px;height:12px;display:block;stroke:none;shape-rendering:crispEdges">' +
     ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'].map(function (r, y) {
       return r.split('').map(function (c, x) { return c === 'X' ? '<rect x="' + x + '" y="' + y + '" width="1.03" height="1.03" style="fill:#f43f5e"/>' : ''; }).join('');
@@ -61,13 +68,15 @@
 
   // A ledge's top edge in viewport px ({ left, x0, x1, y }: x0-x1 is where the feet can go), or null when it can't
   // hold the character: gone, hidden, in a dialog, too small or off screen. pick also wants room above it for the body.
-  function box(el, pick) {
+  // inset: stand inside el instead, that many px above its bottom (the floor of Hoot's patch).
+  function box(el, pick, inset) {
     if (!el || !el.isConnected || el.closest('.modal-bg, [hidden]')) return null;
     var r = el.getBoundingClientRect();
     if (r.width < S * 1.5 || r.height < 12) return null;
     var x0 = Math.max(r.left, 0) + S / 2, x1 = Math.min(r.right, vw()) - S / 2;
-    if (x1 < x0 || r.top > vh() - 4 || r.top < (pick ? S + 10 : 0)) return null;
-    return { left: r.left, x0: x0, x1: x1, y: Math.round(r.top) };
+    var y = inset == null ? r.top : r.bottom - inset;
+    if (x1 < x0 || y > vh() - 4 || y < (pick ? S + 10 : 0)) return null;
+    return { left: r.left, x0: x0, x1: x1, y: Math.round(y) };
   }
 
   // How to find a ledge again after the page re-renders it.
@@ -127,13 +136,16 @@
   var R = null;
 
   function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
-  function setAct(a) { R.act = a; R.el.setAttribute('data-act', a); }
+  function setAct(a) {
+    if (a !== 'nap' && R.z) { R.z.remove(); R.z = null; } // woken, or knocked off its ledge
+    R.act = a; R.el.setAttribute('data-act', a);
+  }
 
   // The ground under it now, refreshed (the page scrolls and re-renders beneath it). null: it has lost its footing.
   function ground() {
     if (!R.g) return floorBox();
     if (!R.g.el.isConnected) R.g.el = byKey(R.g.key) || R.g.el;
-    return box(R.g.el, false);
+    return box(R.g.el, false, R.g.in);
   }
   function stick() { var g = ground(); if (g) R.dx = R.x - g.left; }
 
@@ -145,16 +157,17 @@
     under();
   }
   // Fades while the pointer is over it, so whatever is underneath stays readable.
-  function under() {
-    var p = R.ptr;
-    R.el.classList.toggle('under', !!p && Math.abs(p.x - R.x) < S / 2 + 6 && p.y > R.y - S + R.sink - 6 && p.y < R.y + 6);
-  }
-  // Poses come from Crew.unitSvg: stand, sit, look (up), strideA (in the air), alarm (falling). walking moves the legs.
+  // (Not while it reacts to a tap: you'd miss the reaction.)
+  function over(p) { return !!p && Math.abs(p.x - R.x) < S / 2 + 6 && p.y > R.y - S + R.sink - 6 && p.y < R.y + 6; }
+  function under() { R.el.classList.toggle('under', over(R.ptr) && R.act !== 'pet' && R.act !== 'caught'); }
+  // Poses come from Crew.unitSvg: stand, sit, look (up), strideA (in the air), alarm (falling, startled). walking moves the legs.
+  // Its own 'nap' token closes the eyes.
   function pose(p, walking) {
     R.el.classList.toggle('walking', !!walking);
     if (R.pose === p) return;
     R.pose = p;
-    R.face.innerHTML = window.Crew ? Crew.unitSvg(R.ch, S, false, p) : '';
+    var ch = / nap$/.test(p) ? Object.assign({}, R.ch, { eyes: 'sleepy' }) : R.ch;
+    R.face.innerHTML = window.Crew ? Crew.unitSvg(ch, S, false, p) : '';
   }
   function bump(cls, ms) {
     var el = R.el;
@@ -207,12 +220,12 @@
 
   // A hop onto a spot ({ el, x }), following it if the page moves meanwhile.
   function hopTo(s, done) {
-    var el = s.el, key = el ? keyOf(el) : null, b0 = el ? box(el, false) : floorBox();
+    var el = s.el, key = el ? keyOf(el) : null, b0 = el ? box(el, false, s.in) : floorBox();
     if (!b0) { stick(); return done(); }
     var dx = s.x - b0.left, a = { x: R.x, y: R.y }, b = { x: s.x, y: b0.y };
     function target() { // the ledge now, or null when it has gone
       if (el && !el.isConnected) el = byKey(key);
-      return s.el ? el && box(el, false) : floorBox();
+      return s.el ? el && box(el, false, s.in) : floorBox();
     }
     R.dir = b.x >= a.x ? 1 : -1; R.sink = 0;
     pose('strideA', false);
@@ -223,7 +236,7 @@
       R.x = p.x; R.y = p.y;
     }, function () {
       if (!target()) return fall(); // its ledge went away mid-air
-      R.g = el ? { el: el, key: key } : null;
+      R.g = el ? { el: el, key: key, in: s.in } : null;
       pose('stand'); bump('land', 260); stick();
       done();
     });
@@ -256,7 +269,7 @@
 
   // Walk along its ledge towards the spot (a few steps at most), then hop over; on the same ledge, just walk.
   function travel(s, done, fast) {
-    if (R.g ? s.el === R.g.el : !s.el) return walkTo(s.x, done, fast);
+    if (R.g ? s.el === R.g.el && s.in === R.g.in : !s.el) return walkTo(s.x, done, fast);
     var g = ground(), x = g ? clamp(s.x, g.x0, g.x1) : R.x;
     walkTo(R.x + clamp(x - R.x, -160, 160), function () { hopTo(s, done); }, fast);
   }
@@ -281,8 +294,10 @@
   function next() {
     if (document.hidden || document.querySelector('.modal-bg.open')) return later(2500, next); // waits for you
     if (now() < R.quiet) { pose('sit'); return later(R.quiet - now() + 500, next); } // you're typing
+    if (now() - R.lastIn >= Roam.NAP) return nap(); // you've been away
     var r = Math.random();
     if (now() >= R.seekAt && r < 0.35) return hide();
+    if (now() >= R.visitAt && r < 0.5 && hoot()) return visit();
     if (r < 0.8) return explore();
     stroll();
   }
@@ -348,12 +363,82 @@
       setAct('found'); faceYou();
       pose(p.y < R.y - S ? 'look' : 'stand');
       bump('hop', 480);
-      var h = document.createElement('span');
-      h.className = 'roam-heart'; h.innerHTML = HEART;
-      R.el.appendChild(h);
-      setTimeout(function () { h.remove(); }, 1700);
+      heart(R.el);
       later(rnd(6000, 10000) * Roam.PACE, function () { rest(); });
     }, true);
+  }
+
+  function heart(on) {
+    var h = document.createElement('span');
+    h.className = 'roam-heart'; h.innerHTML = HEART;
+    on.appendChild(h);
+    setTimeout(function () { h.remove(); }, 1700);
+  }
+
+  // A tap on it: a hop and a heart. Caught peeking or ducking: a startled "!" and it pops up, no heart.
+  function tapped() {
+    if (R.still) { if (!R.el.querySelector('.roam-heart')) heart(R.el); return; }
+    if (R.act === 'pet' || R.act === 'caught' || R.act === 'fall' || R.pose === 'strideA') return; // busy reacting, or mid-air
+    var hiding = R.act === 'hide' || R.act === 'peek';
+    stop(); stick();
+    setAct(hiding ? 'caught' : 'pet'); faceYou();
+    if (hiding) {
+      pose('alarm');
+      return sinkTo(0, 160, function () { bump('hop', 480); later(1400, function () { rest(); }); });
+    }
+    pose(you().y < R.y - S ? 'look' : 'stand');
+    bump('hop', 480); heart(R.el);
+    later(1700, function () { rest(); });
+  }
+
+  // Nobody about: it sits where it is and sleeps until you're back.
+  function nap() {
+    setAct('nap'); pose('sit nap');
+    R.z = document.createElement('span');
+    R.z.className = 'roam-z'; R.z.innerHTML = ZED;
+    R.el.appendChild(R.z);
+  }
+  function wake() {
+    setAct('wake'); pose('look');
+    bump('stretch', 700);
+    later(1500, function () { rest(); });
+  }
+
+  // Hoot on screen, on his patch at full size (not the phone's half-size one) and not up in his tree: his walker, else null.
+  function hoot() {
+    var w = document.querySelector('.hoot-patch .hoot-walker'), r = w && w.getBoundingClientRect();
+    if (!r || r.width < 40 || w.style.visibility === 'hidden' || !box(w.closest('.hoot-patch'), false)) return null;
+    return r.top >= 0 && r.bottom <= vh() ? w : null;
+  }
+  // Visit Hoot: hops down into his patch, goes up to him, and they swap a heart. He's looked up afresh each step:
+  // the Timesheet redraws his patch.
+  function visit() {
+    R.visitAt = now() + rnd(120000, 240000) * Roam.PACE;
+    var w = hoot();
+    if (!w) return explore();
+    var patch = w.closest('.hoot-patch'), inset = Math.round(patch.getBoundingClientRect().bottom - w.getBoundingClientRect().bottom);
+    function by(r) { var x = r.left + r.width / 2; return x + (R.x < x ? -1 : 1) * (r.width / 2 + 6); }
+    setAct('visit');
+    travel({ el: patch, x: by(w.getBoundingClientRect()), in: inset }, function () {
+      var h = hoot();
+      if (!h) return rest(); // he's gone up his tree, or off screen: another time
+      walkTo(by(h.getBoundingClientRect()), function () { // he may have walked on meanwhile
+        var h2 = hoot(), r = (h2 || h).getBoundingClientRect();
+        setAct('greet'); R.dir = r.left + r.width / 2 >= R.x ? 1 : -1;
+        pose('stand'); bump('hop', 480); heart(R.el); draw();
+        setTimeout(function () { // his back, above his patch (it clips), unless he has fainted
+          var w3 = hoot(), sp = w3 && w3.querySelector('svg.sp');
+          if (!w3 || (sp && sp.getAttribute('data-mood') === 'fainted')) return;
+          var q = w3.getBoundingClientRect(), d = document.createElement('div');
+          d.className = 'roam-hoot-heart';
+          d.style.transform = 'translate(' + Math.round(q.left + q.width / 2 - 7) + 'px,' + Math.round(w3.closest('.hoot-patch').getBoundingClientRect().top - 4) + 'px)';
+          d.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(d); heart(d);
+          setTimeout(function () { d.remove(); }, 1800);
+        }, 600);
+        later(rnd(5000, 8000) * Roam.PACE, function () { rest(); });
+      });
+    });
   }
 
   // Reduced motion: it sits still at the bottom right of the window and stays there.
@@ -370,12 +455,21 @@
     listening = true;
     var queued = false;
     function soon() { if (!R || queued) return; queued = true; requestAnimationFrame(function () { queued = false; follow(); }); }
-    function ptr(e) { if (R) { R.ptr = { x: e.clientX, y: e.clientY, at: now() }; under(); } }
+    function back() { R.lastIn = now(); if (R.act === 'nap') wake(); }
+    function ptr(e) {
+      if (!R) return;
+      var napping = R.act === 'nap';
+      R.ptr = { x: e.clientX, y: e.clientY, at: now() }; back(); under();
+      // a tap on it (it ignores the pointer, so the tap lands on what's behind; never one meant for a control there)
+      if (e.type === 'pointerdown' && !napping && over(R.ptr) && !(e.target && e.target.closest && e.target.closest(CLICK))) tapped();
+    }
     window.addEventListener('scroll', soon, { capture: true, passive: true });
+    window.addEventListener('wheel', function () { if (R) back(); }, { passive: true });
     window.addEventListener('resize', soon, { passive: true });
     document.addEventListener('pointermove', ptr, { passive: true });
     document.addEventListener('pointerdown', ptr, { passive: true });
     document.addEventListener('keydown', function (e) {
+      if (R) back();
       if (!R || !e.target || !e.target.closest || !e.target.closest(EDIT)) return;
       R.quiet = now() + 8000;
       if (!R.mv && !R.sink && !R.still) pose('sit');
@@ -389,7 +483,8 @@
     el.innerHTML = '<span class="roam-body"><span class="roam-face"></span></span>';
     document.body.appendChild(el);
     R = { ch: ch, el: el, face: el.querySelector('.roam-face'), x: 0, y: 0, dx: 0, dir: -1, g: null, sink: 0, pose: '', act: '',
-      mv: null, raf: 0, timer: null, ptr: null, quiet: 0, seekAt: now() + 60000 * Roam.PACE, still: reduced(),
+      mv: null, raf: 0, timer: null, ptr: null, quiet: 0, seekAt: now() + 60000 * Roam.PACE, visitAt: now() + 30000 * Roam.PACE,
+      lastIn: now(), z: null, still: reduced(),
       watch: setInterval(follow, 700) }; // catches re-renders that don't scroll
     listen();
     if (R.still) return still();
@@ -413,11 +508,11 @@
   };
   Roam.on = function () { return !!R; };
 
-  /* For tests and the console: start hide and seek, seeking or exploring now. */
+  /* For tests and the console: start hide and seek, seeking, exploring, a nap or a visit to Hoot now. */
   Roam.play = function (what) {
     if (!R || R.still) return;
-    stop(); R.sink = 0;
-    ({ hide: hide, seek: seek, explore: explore })[what]();
+    stop(); R.sink = 0; stick();
+    ({ hide: hide, seek: seek, explore: explore, nap: nap, visit: visit })[what]();
   };
 
   if (typeof window !== 'undefined') window.Roam = Roam;

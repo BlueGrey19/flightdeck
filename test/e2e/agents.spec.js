@@ -27,6 +27,7 @@ const setup = (app, people) => {
   fs.writeFileSync(path.join(app.dataDir, SR, 'meta.json'), JSON.stringify({ description: 'Acme', owner: 'sam', collaborators: ['me', 'matt'] }));
   const own = path.join(app.dataDir, 'board.json'), b = readJ(own);
   b.shared = [{ name: 'Acme', repo: 'sam/triage-shared-acme' }]; fs.writeFileSync(own, JSON.stringify(b));
+  app.shared = true; // open() waits for the shared board
 };
 const open = async (browser, ok, app, width, scheme) => {
   const ctx = await browser.newContext({ viewport: { width: width || 1300, height: 900 }, colorScheme: scheme || 'light' });
@@ -35,6 +36,8 @@ const open = async (browser, ok, app, width, scheme) => {
   await page.goto(app.baseURL);
   await page.waitForSelector('#whoName');
   await page.waitForSelector('.card');
+  // The first cards are my own board's; the shared project arrives a moment later (slower under load).
+  if (app.shared) await page.waitForSelector('#navProjects [data-v="Acme"]', { state: 'attached' });
   return page;
 };
 const titles = page => page.locator('#board .card .ct').allTextContents().then(l => l.map(t => t.trim()).sort());

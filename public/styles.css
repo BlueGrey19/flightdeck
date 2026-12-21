@@ -1278,8 +1278,14 @@ svg.sp { display: block; overflow: visible; fill: none; stroke: none; shape-rend
 .roam-heart { position: absolute; left: 9px; top: -16px; animation: roamHeart 1.6s ease-out forwards; }
 @keyframes roamHop { 40% { transform: translateY(-10px); } }
 @keyframes roamLand { 0% { transform: scale(1.12, .82); } 100% { transform: none; } }
+.roamer.stretch .uchar { transform-origin: 50% 100%; animation: roamStretch .7s ease-in-out; }
+.roam-z { position: absolute; left: 24px; top: -6px; animation: roamZ 2.4s ease-in-out infinite; }
+.roam-hoot-heart { position: fixed; left: 0; top: 0; z-index: 61; width: 14px; height: 12px; pointer-events: none; }
+.roam-hoot-heart .roam-heart { left: 0; top: 0; }
+@keyframes roamStretch { 40% { transform: scale(.9, 1.14); } 70% { transform: scale(1.04, .97); } }
+@keyframes roamZ { 0% { opacity: 0; transform: translate(0, 4px); } 25%, 65% { opacity: 1; } 100% { opacity: 0; transform: translate(5px, -8px); } }
 @keyframes roamHeart { 0% { opacity: 0; transform: translateY(4px); } 15%, 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
-@media (prefers-reduced-motion: reduce) { .roamer, .roamer * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .roam-hoot-heart *, .roamer, .roamer * { animation: none !important; transition: none !important; } }
 .hoot-face.left { transform: scaleX(-1); }
 .hoot-face.left .hflip { transform-box: fill-box; transform-origin: center; transform: scaleX(-1); }
 .hoot-walker.hop { animation: hootHop .36s ease-out; }

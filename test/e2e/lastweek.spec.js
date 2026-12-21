@@ -87,6 +87,32 @@ test.describe('last week, not everything ticked', () => {
     done();
   });
 
+  test('no window from the saved copy; it waits for the server', async ({ browser, app }, testInfo) => {
+    const { ok, done } = checks(testInfo);
+    const { page, errors } = await openApp(browser, app);
+    await page.locator('#lwBg.open').waitFor();
+    await page.click('#lwLater');
+    await page.evaluate(k => localStorage.removeItem(k), KEY);
+    // Server unreachable: the board opens from the saved copy, and the Timesheet still loads the archive.
+    const down = route => route.abort();
+    await page.route('**/api/session', down);
+    await page.route('**/api/board', down);
+    await page.reload();
+    await page.waitForSelector('#board .card');
+    const arch = page.waitForResponse(r => r.url().endsWith('/api/archive'));
+    await page.click('#navTimesheet');
+    await arch;
+    await page.waitForTimeout(500);
+    ok(await page.locator('#lwBg.open').count() === 0, 'no window from the saved copy');
+    ok(await page.evaluate(k => localStorage.getItem(k), KEY) === null, 'the week is not marked as checked');
+    await page.unroute('**/api/session');
+    await page.unroute('**/api/board');
+    await page.locator('#lwBg.open').waitFor({ timeout: 15000 });
+    ok(true, 'window once the board comes from the server');
+    ok(errors.length === 0, 'no page errors: ' + errors.join('; '));
+    done();
+  });
+
   test('Later and the backdrop close it; it waits for another open window', async ({ browser, app }, testInfo) => {
     const { ok, done } = checks(testInfo);
     const { page } = await openApp(browser, app);
